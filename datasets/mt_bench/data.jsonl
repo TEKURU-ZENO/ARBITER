@@ -1,0 +1,5 @@
+{"question_id": 81, "category": "writing", "turns": ["Compose a compelling introductory paragraph for a novel about a time-traveling archivist.", "Now, continue the story by describing the moment she discovers an anachronistic artifact."]}
+{"question_id": 82, "category": "roleplay", "turns": ["Pretend you are a medieval blacksmith explaining your craft to an apprentice.", "How would you handle an urgent order from the king for 50 swords before sunrise?"]}
+{"question_id": 83, "category": "reasoning", "turns": ["If a train leaves Station A at 60 mph and another leaves Station B at 80 mph towards each other, separated by 280 miles, when do they meet?", "If the first train was delayed by 30 minutes, how does the meeting time change?"]}
+{"question_id": 84, "category": "coding", "turns": ["Write a Python function to find the longest common subsequence of two strings.", "Optimize the function for space complexity."]}
+{"question_id": 85, "category": "math", "turns": ["What is the sum of all prime numbers between 20 and 40?", "What is the product of the smallest and largest prime in that range?"]}

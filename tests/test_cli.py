@@ -265,6 +265,34 @@ def test_cli_dashboard_help():
     assert "Explainability & Monitoring Dashboard" in result.stdout
 
 
+def test_cli_benchmark_list():
+    result = runner.invoke(app, ["benchmark", "list"])
+    assert result.exit_code == 0
+    assert "ARBITER Standard Benchmark Catalog" in result.stdout
+    assert "mt_bench" in result.stdout
+    assert "humaneval" in result.stdout
+    assert "gsm8k" in result.stdout
+
+
+def test_cli_benchmark_run():
+    result = runner.invoke(app, ["benchmark", "run", "sample", "--max-samples", "2"])
+    assert result.exit_code == 0
+    assert "Benchmark Result: SAMPLE" in result.stdout
+    assert "Samples Evaluated" in result.stdout
+
+
+def test_cli_benchmark_async_and_status():
+    result = runner.invoke(app, ["benchmark", "run", "sample", "--max-samples", "2", "--async"])
+    assert result.exit_code == 0
+    assert "Enqueued async benchmark job" in result.stdout
+
+    # List tasks
+    list_res = runner.invoke(app, ["tasks", "list"])
+    assert list_res.exit_code == 0
+    assert "ARBITER Background Task Jobs" in list_res.stdout
+
+
+
 
 
 

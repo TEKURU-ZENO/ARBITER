@@ -19,6 +19,10 @@ from arbiter.api.routes import (
     drift_summary_endpoint,
     mutate_text_endpoint,
     run_redteam_endpoint,
+    list_benchmark_datasets,
+    run_benchmark,
+    get_benchmark_job,
+    list_benchmark_jobs,
 )
 from arbiter.api.schemas import (
     SingleJudgeRequest,
@@ -33,6 +37,7 @@ from arbiter.api.schemas import (
     LogDriftEventRequest,
     MutateRequest,
     RedTeamRequest,
+    BenchmarkRunRequest,
 )
 
 
@@ -228,6 +233,49 @@ def test_adversarial_endpoints():
     assert rt_res.total_attacks_run == 5
     assert 0.0 <= rt_res.overall_robustness_score <= 100.0
     assert len(rt_res.results) == 5
+
+
+def test_benchmark_endpoints():
+    # 1. Datasets list
+    datasets = list_benchmark_datasets()
+    assert len(datasets) >= 3
+    dataset_ids = [d.id for d in datasets]
+    assert "sample" in dataset_ids
+    assert "mt_bench" in dataset_ids
+
+    # 2. Run benchmark synchronous
+    sync_req = BenchmarkRunRequest(
+        dataset_name="sample",
+        target_model_name="api-eval-model",
+        max_samples=2,
+        async_mode=False,
+    )
+    sync_res = run_benchmark(sync_req)
+    assert sync_res.status == "SUCCESS"
+    assert sync_res.progress == 100.0
+    assert sync_res.result is not None
+    assert sync_res.result["samples_evaluated"] == 2
+
+    # 3. Run benchmark asynchronous
+    async_req = BenchmarkRunRequest(
+        dataset_name="sample",
+        target_model_name="async-eval-model",
+        max_samples=2,
+        async_mode=True,
+    )
+    async_res = run_benchmark(async_req)
+    assert async_res.status in ["PENDING", "RUNNING", "SUCCESS"]
+    job_id = async_res.job_id
+
+    # 4. Get job
+    job = get_benchmark_job(job_id)
+    assert job.job_id == job_id
+
+    # 5. List jobs
+    all_jobs = list_benchmark_jobs()
+    assert len(all_jobs) >= 1
+    assert any(j.job_id == job_id for j in all_jobs)
+
 
 
 

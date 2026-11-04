@@ -32,6 +32,9 @@ from arbiter.api.schemas import (
     MutateResponse,
     RedTeamRequest,
     RedTeamResponse,
+    BenchmarkDatasetInfo,
+    BenchmarkRunRequest,
+    BenchmarkJobResponse,
 )
 from arbiter.verifier.hallucination import GroundedVerifier
 from arbiter.debate.council import JudgeCouncil
@@ -42,6 +45,11 @@ from arbiter.memory.graphrag import GraphRAGMemory
 from arbiter.drift.detector import DriftEvent, DriftObservatory
 from arbiter.adversarial.suite import RedTeamSuite
 from arbiter.adversarial.perturbers import get_default_perturbers
+from arbiter.benchmark.datasets import DatasetLoader
+from arbiter.benchmark.runner import BenchmarkRunner
+from arbiter.tasks.jobs import get_job_manager, JobStatus
+from arbiter.tasks.worker import submit_async_benchmark, run_benchmark_task
+
 
 _GRAPH_STORE = Neo4jGraphStore(in_memory=True)
 _GRAPHRAG_MEMORY = GraphRAGMemory(graph_store=_GRAPH_STORE)
@@ -391,6 +399,137 @@ def get_dashboard() -> HTMLResponse:
     with open(dashboard_path, "r", encoding="utf-8") as f:
         html_content = f.read()
     return HTMLResponse(content=html_content)
+
+
+@router.get("/benchmark/datasets", response_model=List[BenchmarkDatasetInfo], tags=["Benchmark"])
+def list_benchmark_datasets() -> List[BenchmarkDatasetInfo]:
+    """List registered benchmark datasets in the catalog."""
+    loader = DatasetLoader()
+    results = []
+    for ds_id, meta in loader.list_datasets().items():
+        results.append(
+            BenchmarkDatasetInfo(
+                id=ds_id,
+                name=meta.name,
+                domain=meta.domain,
+                samples=meta.samples,
+                format=meta.format,
+            )
+        )
+    return results
+
+
+@router.post("/benchmark/run", response_model=BenchmarkJobResponse, tags=["Benchmark"])
+def run_benchmark(req: BenchmarkRunRequest) -> BenchmarkJobResponse:
+    """Execute or enqueue a benchmark evaluation run."""
+    mgr = get_job_manager()
+    if req.async_mode:
+        job = submit_async_benchmark(
+            dataset_name=req.dataset_name,
+            target_model_name=req.target_model_name,
+            max_samples=req.max_samples,
+        )
+        return BenchmarkJobResponse(
+            job_id=job.job_id,
+            job_type=job.job_type,
+            status=job.status.value,
+            progress=job.progress,
+            total_items=job.total_items,
+            processed_items=job.processed_items,
+            created_at=job.created_at,
+            completed_at=job.completed_at,
+            result=job.result,
+            error=job.error,
+        )
+    else:
+        # Run synchronously
+        job = mgr.create_job(
+            job_type="benchmark",
+            params={
+                "dataset_name": req.dataset_name,
+                "target_model_name": req.target_model_name,
+                "max_samples": req.max_samples,
+            },
+        )
+        try:
+            res = run_benchmark_task(
+                job_id=job.job_id,
+                dataset_name=req.dataset_name,
+                target_model_name=req.target_model_name,
+                max_samples=req.max_samples,
+                job_manager=mgr,
+            )
+            updated = mgr.get_job(job.job_id)
+            return BenchmarkJobResponse(
+                job_id=job.job_id,
+                job_type=job.job_type,
+                status=updated.status.value if updated else "SUCCESS",
+                progress=100.0,
+                total_items=updated.total_items if updated else 1,
+                processed_items=updated.processed_items if updated else 1,
+                created_at=job.created_at,
+                completed_at=updated.completed_at if updated else None,
+                result=res,
+                error=None,
+            )
+        except Exception as ex:
+            return BenchmarkJobResponse(
+                job_id=job.job_id,
+                job_type=job.job_type,
+                status="FAILURE",
+                progress=0.0,
+                total_items=0,
+                processed_items=0,
+                created_at=job.created_at,
+                error=str(ex),
+            )
+
+
+@router.get("/benchmark/jobs/{job_id}", response_model=BenchmarkJobResponse, tags=["Benchmark"])
+def get_benchmark_job(job_id: str) -> BenchmarkJobResponse:
+    """Retrieve status and results of a benchmark job."""
+    mgr = get_job_manager()
+    job = mgr.get_job(job_id)
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Job '{job_id}' not found.",
+        )
+    return BenchmarkJobResponse(
+        job_id=job.job_id,
+        job_type=job.job_type,
+        status=job.status.value,
+        progress=job.progress,
+        total_items=job.total_items,
+        processed_items=job.processed_items,
+        created_at=job.created_at,
+        completed_at=job.completed_at,
+        result=job.result,
+        error=job.error,
+    )
+
+
+@router.get("/benchmark/jobs", response_model=List[BenchmarkJobResponse], tags=["Benchmark"])
+def list_benchmark_jobs(status_filter: str = None, limit: int = 20) -> List[BenchmarkJobResponse]:
+    """List benchmark and async evaluation jobs."""
+    mgr = get_job_manager()
+    jobs = mgr.list_jobs(status=status_filter, limit=limit)
+    return [
+        BenchmarkJobResponse(
+            job_id=j.job_id,
+            job_type=j.job_type,
+            status=j.status.value,
+            progress=j.progress,
+            total_items=j.total_items,
+            processed_items=j.processed_items,
+            created_at=j.created_at,
+            completed_at=j.completed_at,
+            result=j.result,
+            error=j.error,
+        )
+        for j in jobs
+    ]
+
 
 
 

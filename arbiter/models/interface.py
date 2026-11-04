@@ -39,3 +39,10 @@ class BaseModelInterface(ABC):
     async def agenerate(self, request: ModelCompletionRequest) -> ModelCompletionResponse:
         """Asynchronous text generation."""
         pass
+
+    def generate_text(self, prompt: str, **kwargs: Any) -> str:
+        """Helper to generate text completion directly from prompt string."""
+        req = ModelCompletionRequest(prompt=prompt, **kwargs)
+        resp = self.generate(req)
+        return resp.content
+

@@ -18,10 +18,24 @@ class MockModelInterface(BaseModelInterface):
         super().__init__(name=name, config=config)
 
     def _generate_verdict(self, prompt: str) -> str:
-        """Intelligently inspect prompt content to generate structured JSON verdict."""
-        # Check for typical evaluation inputs in the prompt
+        """Intelligently inspect prompt content to generate structured JSON verdict or completions."""
         lower_prompt = prompt.lower()
+
+        # Math completion generation
+        if "solve this math problem" in lower_prompt or "#### <answer>" in lower_prompt:
+            if "48" in lower_prompt and "half" in lower_prompt:
+                return "Natalia sold 48 / 2 = 24 clips in May.\nAltogether, 48 + 24 = 72 clips.\n#### 72"
+            elif "50 minutes" in lower_prompt or "babysitting" in lower_prompt:
+                return "Weng earns 12 / 60 = 0.2 per min.\n50 * 0.2 = 10.\n#### 10"
+            return "Step 1: Compute intermediate values.\nStep 2: Complete the equation.\n#### 42"
+
+        # Conversational completion generation
+        if "answer the prompt comprehensively:" in lower_prompt:
+            return "This is a detailed, structured, and comprehensive answer addressing the user's prompt thoroughly."
+
+        # Check for typical evaluation inputs in the prompt
         score = 88.0
+
         confidence = 0.92
         rationale_points = []
 

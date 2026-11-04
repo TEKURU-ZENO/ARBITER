@@ -234,6 +234,35 @@ class RedTeamResponse(BaseModel):
     results: List[Dict[str, Any]]
 
 
+class BenchmarkDatasetInfo(BaseModel):
+    id: str
+    name: str
+    domain: str
+    samples: int
+    format: str
+
+
+class BenchmarkRunRequest(BaseModel):
+    dataset_name: str
+    target_model_name: str = "evaluated-llm"
+    max_samples: Optional[int] = None
+    async_mode: bool = False
+
+
+class BenchmarkJobResponse(BaseModel):
+    job_id: str
+    job_type: str
+    status: str
+    progress: float
+    total_items: int
+    processed_items: int
+    created_at: str
+    completed_at: Optional[str] = None
+    result: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None
+
+
+
 
 
 

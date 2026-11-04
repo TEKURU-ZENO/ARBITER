@@ -35,6 +35,10 @@ from arbiter.memory.graphrag import GraphRAGMemory
 from arbiter.drift.detector import DriftObservatory, DriftEvent
 from arbiter.adversarial.suite import RedTeamSuite
 from arbiter.adversarial.perturbers import get_default_perturbers
+from arbiter.benchmark.datasets import DatasetLoader
+from arbiter.benchmark.runner import BenchmarkRunner
+from arbiter.tasks.jobs import get_job_manager
+from arbiter.tasks.worker import submit_async_benchmark, start_worker
 
 app = typer.Typer(
     name="arbiter",
@@ -45,12 +49,17 @@ graph_app = typer.Typer(help="Neo4j Knowledge Graph topology and query operation
 memory_app = typer.Typer(help="GraphRAG memory and negative constraint injection.")
 drift_app = typer.Typer(help="Longitudinal Drift Observatory and alerting operations.")
 redteam_app = typer.Typer(help="Adversarial Red Teaming and robustness stress testing.")
+benchmark_app = typer.Typer(help="Standardized Benchmarking Suite operations.")
+tasks_app = typer.Typer(help="Distributed task worker and job operations.")
 app.add_typer(graph_app, name="graph")
 app.add_typer(memory_app, name="memory")
 app.add_typer(drift_app, name="drift")
 app.add_typer(redteam_app, name="redteam")
+app.add_typer(benchmark_app, name="benchmark")
+app.add_typer(tasks_app, name="tasks")
 
 _CLI_DRIFT_OBSERVATORY = DriftObservatory()
+
 
 console = Console()
 
@@ -1008,6 +1017,162 @@ def dashboard_cmd(
 
 @app.command("serve")
 
+
+
+@benchmark_app.command("list")
+def benchmark_list_cmd():
+    """List available standardized benchmark datasets in the catalog."""
+    loader = DatasetLoader()
+    datasets = loader.list_datasets()
+
+    table = Table(title="ARBITER Standard Benchmark Catalog")
+    table.add_column("Dataset ID", style="bold cyan")
+    table.add_column("Name", style="green")
+    table.add_column("Domain", style="magenta")
+    table.add_column("Format", style="yellow")
+    table.add_column("Samples", style="white")
+
+    for ds_id, meta in datasets.items():
+        table.add_row(
+            ds_id,
+            meta.name,
+            meta.domain,
+            meta.format,
+            str(meta.samples),
+        )
+
+    console.print(table)
+
+
+@benchmark_app.command("run")
+def benchmark_run_cmd(
+    dataset: str = typer.Argument(..., help="Dataset to evaluate: mt_bench, humaneval, gsm8k, sample"),
+    model: str = typer.Option("evaluated-llm", "--model", "-m", help="Target model identifier."),
+    max_samples: Optional[int] = typer.Option(None, "--max-samples", "-n", help="Max samples to evaluate."),
+    async_mode: bool = typer.Option(False, "--async", help="Enqueue as asynchronous background job."),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="Filepath to write report JSON."),
+):
+    """Execute a benchmark evaluation on a standardized dataset."""
+    if async_mode:
+        job = submit_async_benchmark(
+            dataset_name=dataset,
+            target_model_name=model,
+            max_samples=max_samples,
+        )
+        console.print(
+            Panel(
+                f"[bold green]Enqueued async benchmark job[/bold green]\n"
+                f"Job ID: [cyan]{job.job_id}[/cyan]\n"
+                f"Dataset: [yellow]{dataset}[/yellow]\n"
+                f"Status: [white]{job.status.value}[/white]\n"
+                f"Check status with: [dim]arbiter benchmark status {job.job_id}[/dim]",
+                title="Job Enqueued",
+            )
+        )
+        return
+
+    console.print(f"[bold cyan]Running benchmark '{dataset}' for target model '{model}'...[/bold cyan]")
+    runner = BenchmarkRunner()
+    report = runner.run_benchmark(
+        dataset_name=dataset,
+        target_model_name=model,
+        max_samples=max_samples,
+    )
+
+    table = Table(title=f"Benchmark Result: {dataset.upper()}")
+    table.add_column("Property", style="bold cyan")
+    table.add_column("Value", style="green")
+
+    table.add_row("Benchmark ID", report.benchmark_id)
+    table.add_row("Dataset", report.dataset)
+    table.add_row("Target Model", report.target_model)
+    table.add_row("Samples Evaluated", str(report.samples_evaluated))
+    table.add_row(f"Primary Metric ({report.primary_metric})", f"{report.primary_score}")
+
+    for k, v in report.details.items():
+        table.add_row(f"Detail: {k}", str(v))
+
+    console.print(table)
+
+    if output:
+        report.save(output)
+        console.print(f"[bold green]Report saved to: {output}[/bold green]")
+
+
+@benchmark_app.command("status")
+def benchmark_status_cmd(
+    job_id: str = typer.Argument(..., help="Job ID to inspect."),
+):
+    """Check status and results of an async benchmark run."""
+    mgr = get_job_manager()
+    job = mgr.get_job(job_id)
+    if not job:
+        console.print(f"[bold red]Error: Job '{job_id}' not found.[/bold red]")
+        raise typer.Exit(code=1)
+
+    table = Table(title=f"Job Status: {job_id}")
+    table.add_column("Field", style="bold cyan")
+    table.add_column("Value", style="green")
+
+    table.add_row("Job ID", job.job_id)
+    table.add_row("Job Type", job.job_type)
+    table.add_row("Status", job.status.value)
+    table.add_row("Progress", f"{job.progress}%")
+    table.add_row("Items Processed", f"{job.processed_items}/{job.total_items}")
+    table.add_row("Created At", job.created_at)
+    if job.completed_at:
+        table.add_row("Completed At", job.completed_at)
+    if job.error:
+        table.add_row("Error", f"[red]{job.error}[/red]")
+    if job.result:
+        table.add_row("Result Summary", json.dumps(job.result, indent=2)[:500])
+
+    console.print(table)
+
+
+@tasks_app.command("list")
+def tasks_list_cmd(
+    status: Optional[str] = typer.Option(None, "--status", "-s", help="Filter by job status."),
+    limit: int = typer.Option(20, "--limit", "-l", help="Max jobs to display."),
+):
+    """List background evaluation and benchmark jobs."""
+    mgr = get_job_manager()
+    jobs = mgr.list_jobs(status=status, limit=limit)
+
+    table = Table(title="ARBITER Background Task Jobs")
+    table.add_column("Job ID", style="bold cyan")
+    table.add_column("Type", style="magenta")
+    table.add_column("Status", style="yellow")
+    table.add_column("Progress", style="green")
+    table.add_column("Created", style="dim")
+
+    for j in jobs:
+        table.add_row(
+            j.job_id,
+            j.job_type,
+            j.status.value,
+            f"{j.progress}%",
+            j.created_at[:19],
+        )
+
+    console.print(table)
+
+
+@tasks_app.command("status")
+def tasks_status_cmd(
+    job_id: str = typer.Argument(..., help="Job ID to inspect."),
+):
+    """Inspect background job status."""
+    benchmark_status_cmd(job_id=job_id)
+
+
+@tasks_app.command("worker")
+def tasks_worker_cmd(
+    concurrency: int = typer.Option(4, "--concurrency", "-c", help="Thread concurrency worker size."),
+):
+    """Run the distributed background task worker process."""
+    console.print(f"[bold green]Starting ARBITER task worker (concurrency={concurrency})...[/bold green]")
+    start_worker(concurrency=concurrency)
 
 
 def serve_cmd(

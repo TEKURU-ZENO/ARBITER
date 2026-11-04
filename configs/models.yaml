@@ -1,0 +1,31 @@
+# ARBITER Model Configuration
+default_provider: "mock"
+
+providers:
+  mock:
+    name: "deterministic-mock"
+    type: "mock"
+    latency_ms: 50
+    temperature: 0.0
+
+  openai:
+    name: "gpt-4o"
+    type: "openai"
+    api_base: "https://api.openai.com/v1"
+    model_name: "gpt-4o"
+    temperature: 0.0
+    max_tokens: 2048
+
+  ollama:
+    name: "llama3.1-local"
+    type: "ollama"
+    api_base: "http://localhost:11434"
+    model_name: "llama3.1:8b"
+    temperature: 0.0
+
+  vllm:
+    name: "qwen-vllm"
+    type: "vllm"
+    api_base: "http://localhost:8000/v1"
+    model_name: "Qwen/Qwen2.5-7B-Instruct"
+    temperature: 0.0

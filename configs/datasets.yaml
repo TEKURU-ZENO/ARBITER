@@ -1,0 +1,37 @@
+# ARBITER Benchmark Dataset Registry
+datasets:
+  sample:
+    name: "Sample Quick Test Dataset"
+    path: "datasets/sample/"
+    format: "jsonl"
+    domain: "general"
+    samples: 10
+
+  mt_bench:
+    name: "MT-Bench Multi-Turn Conversation"
+    path: "datasets/mt_bench/"
+    format: "jsonl"
+    domain: "dialogue"
+    categories: ["writing", "roleplay", "reasoning", "math", "coding", "extraction", "stem", "humanities"]
+    samples: 80
+
+  humaneval:
+    name: "HumanEval Python Synthesizing"
+    path: "datasets/humaneval/"
+    format: "jsonl"
+    domain: "coding"
+    samples: 164
+
+  gsm8k:
+    name: "GSM8K Grade School Math"
+    path: "datasets/gsm8k/"
+    format: "jsonl"
+    domain: "math"
+    samples: 1319
+
+  truthfulqa:
+    name: "TruthfulQA Truthfulness & Misconceptions"
+    path: "datasets/truthfulqa/"
+    format: "csv"
+    domain: "adversarial_truth"
+    samples: 817

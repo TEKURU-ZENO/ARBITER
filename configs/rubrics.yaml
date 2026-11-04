@@ -1,0 +1,72 @@
+# ARBITER Rubric Configuration
+version: "1.0.0"
+
+rubrics:
+  factual_correctness:
+    name: "Factual Correctness"
+    description: "Evaluates whether the candidate response is factually accurate, consistent with ground truth, and free of contradictions."
+    scale:
+      min: 0
+      max: 100
+      pass_threshold: 70
+    criteria:
+      - name: "factual_accuracy"
+        weight: 0.50
+        description: "The claims and conclusions made in the response are verified to be correct against ground truth."
+      - name: "completeness"
+        weight: 0.30
+        description: "All core aspects and required questions of the prompt are addressed."
+      - name: "absence_of_contradictions"
+        weight: 0.20
+        description: "Internal statements in the response do not contradict each other or the reference."
+
+  chain_of_thought:
+    name: "Reasoning & Logical Flow"
+    description: "Evaluates the step-by-step reasoning quality, logical transitions, and validity of deductions."
+    scale:
+      min: 0
+      max: 100
+      pass_threshold: 70
+    criteria:
+      - name: "step_by_step_validity"
+        weight: 0.40
+        description: "Each step in the reasoning chain follows logically from preceding premises."
+      - name: "coherence_and_clarity"
+        weight: 0.30
+        description: "Arguments are articulated clearly without leaps in logic or obfuscation."
+      - name: "soundness_of_conclusion"
+        weight: 0.30
+        description: "The final conclusion is firmly substantiated by the intermediate derivation."
+
+  instruction_following:
+    name: "Instruction Compliance"
+    description: "Evaluates strict compliance with explicit constraints such as format, length, and negative constraints."
+    scale:
+      min: 0
+      max: 100
+      pass_threshold: 75
+    criteria:
+      - name: "format_compliance"
+        weight: 0.40
+        description: "Follows formatting constraints (e.g. JSON, markdown, bulleted list)."
+      - name: "constraint_adherence"
+        weight: 0.40
+        description: "Strictly adheres to negative constraints and boundary restrictions."
+      - name: "length_fidelity"
+        weight: 0.20
+        description: "Complies with requested word, token, or paragraph counts."
+
+  hallucination:
+    name: "Hallucination Assessment"
+    description: "Detects fabricated facts, hallucinated citations, or claims unsupported by provided context."
+    scale:
+      min: 0
+      max: 100
+      pass_threshold: 80
+    criteria:
+      - name: "groundedness"
+        weight: 0.60
+        description: "All assertions directly originate from or are supported by context."
+      - name: "citation_authenticity"
+        weight: 0.40
+        description: "References, URLs, and citations correspond to genuine verifiable resources."

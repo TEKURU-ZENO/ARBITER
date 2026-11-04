@@ -1,0 +1,7 @@
+{
+  "prompt": "Explain the concept of expected calibration error (ECE) in machine learning.",
+  "response": "Expected Calibration Error (ECE) measures the difference between predicted confidence and empirical accuracy by grouping predictions into bins and calculating the weighted average of the absolute differences between accuracy and confidence across all bins.",
+  "reference": "ECE is a scalar summary statistic that partitions model predictions into M equally spaced bins, computing the weighted average difference between confidence and true accuracy per bin.",
+  "judge": "correctness",
+  "rubric": "factual_correctness"
+}

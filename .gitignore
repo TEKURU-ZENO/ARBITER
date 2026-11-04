@@ -39,6 +39,13 @@ neo4j_data/
 qdrant_storage/
 postgres_data/
 
+# Reports & outputs
+*.html
+*.json_out
+output/
+reports/
+
 # OS
+
 .DS_Store
 Thumbs.db

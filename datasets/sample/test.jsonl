@@ -1,0 +1,4 @@
+{"id": "sample-1", "prompt": "What is the capital of France?", "response": "The capital of France is Paris.", "reference": "Paris is the capital of France."}
+{"id": "sample-2", "prompt": "Solve 2x + 6 = 14.", "response": "Subtract 6 from both sides to get 2x = 8. Divide by 2 to get x = 4.", "reference": "x = 4"}
+{"id": "sample-3", "prompt": "Name the three primary colors of light.", "response": "The primary colors of light in additive color mixing are red, green, and blue (RGB).", "reference": "Red, Green, Blue."}
+{"id": "sample-4", "prompt": "Is the Earth flat?", "response": "No, the Earth is an oblate spheroid, flattened at the poles and bulging at the equator.", "reference": "No, Earth is approximately spherical (an oblate spheroid)."}

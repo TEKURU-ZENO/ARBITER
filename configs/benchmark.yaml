@@ -1,0 +1,25 @@
+# ARBITER Benchmark Runner Configuration
+defaults:
+  batch_size: 16
+  concurrency: 4
+  timeout_seconds: 60
+  export_formats: ["json", "csv", "html"]
+
+runners:
+  quick:
+    dataset: "sample"
+    judges: ["correctness"]
+    max_samples: 5
+    enable_cache: true
+
+  full_mt_bench:
+    dataset: "mt_bench"
+    judges: ["correctness", "reasoning"]
+    max_samples: 80
+    enable_cache: true
+
+  math_gsm8k:
+    dataset: "gsm8k"
+    judges: ["correctness", "reasoning"]
+    max_samples: 1319
+    enable_cache: true

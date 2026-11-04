@@ -1,0 +1,35 @@
+# ARBITER Judge Configuration
+default_judge: "correctness"
+
+judges:
+  correctness:
+    name: "Correctness Judge"
+    type: "correctness"
+    model: "mock"
+    temperature: 0.0
+    rubric: "factual_correctness"
+    description: "Evaluates factual, mathematical, and logical accuracy against verified ground truth."
+
+  reasoning:
+    name: "Reasoning Judge"
+    type: "reasoning"
+    model: "mock"
+    temperature: 0.0
+    rubric: "chain_of_thought"
+    description: "Evaluates chain-of-thought progression, structural soundness, and logical consistency."
+
+  instruction:
+    name: "Instruction Following Judge"
+    type: "instruction"
+    model: "mock"
+    temperature: 0.0
+    rubric: "instruction_following"
+    description: "Verifies compliance with structural, formatting, length, and operational constraints."
+
+  hallucination:
+    name: "Hallucination Detection Judge"
+    type: "hallucination"
+    model: "mock"
+    temperature: 0.0
+    rubric: "hallucination"
+    description: "Scans generated text for ungrounded claims, fabricated citations, or contextually unsupported assertions."

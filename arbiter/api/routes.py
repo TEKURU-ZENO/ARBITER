@@ -1,0 +1,85 @@
+"""FastAPI route definitions for evaluation and health monitoring."""
+
+from typing import Any, Dict, List
+from fastapi import APIRouter, HTTPException, status
+
+from arbiter.api.schemas import (
+    BatchEvaluationRequest,
+    EvaluationResponse,
+    HealthResponse,
+    SingleJudgeRequest,
+)
+from arbiter.evaluation.pipeline import EvaluationPipeline
+from arbiter.evaluation.report import EvaluationReport
+from arbiter.evaluation.rubric import Rubric, RubricLoader
+from arbiter.judges.correctness import CorrectnessJudge
+from arbiter.judges.reasoning import ReasoningJudge
+from arbiter.judges.rubric_judge import RubricJudge
+
+router = APIRouter()
+
+
+def _resolve_judge(judge_name: str, rubric_id: str | None = None):
+    normalized = judge_name.lower()
+    if normalized == "reasoning":
+        return ReasoningJudge(rubric=rubric_id or "chain_of_thought")
+    elif normalized == "correctness":
+        return CorrectnessJudge(rubric=rubric_id or "factual_correctness")
+    else:
+        return RubricJudge(name=judge_name, rubric=rubric_id or "factual_correctness")
+
+
+@router.get("/health", response_model=HealthResponse, tags=["Health"])
+def health_check() -> HealthResponse:
+    """Return system health status and version."""
+    return HealthResponse()
+
+
+@router.get("/v1/rubrics", response_model=Dict[str, Any], tags=["Rubrics"])
+def list_rubrics() -> Dict[str, Any]:
+    """List all registered evaluation rubrics."""
+    try:
+        rubrics = RubricLoader.load_from_file("configs/rubrics.yaml")
+        return {"rubrics": {k: v.model_dump() for k, v in rubrics.items()}}
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to load rubrics: {str(e)}",
+        )
+
+
+@router.post("/v1/judge", response_model=EvaluationResponse, tags=["Evaluation"])
+def judge_single(req: SingleJudgeRequest) -> EvaluationResponse:
+    """Evaluate a single prompt and response candidate using specified judge."""
+    judge = _resolve_judge(req.judge_name, req.rubric_id)
+    pipeline = EvaluationPipeline(judge=judge)
+
+    verdict = pipeline.evaluate(
+        prompt=req.prompt,
+        response=req.response,
+        reference=req.reference,
+        context=req.context,
+    )
+
+    return EvaluationResponse(**verdict.model_dump())
+
+
+@router.post("/v1/evaluate", response_model=Dict[str, Any], tags=["Evaluation"])
+def evaluate_batch(req: BatchEvaluationRequest) -> Dict[str, Any]:
+    """Evaluate a batch of prompt/response instances and return aggregated report."""
+    if not req.items:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Item list cannot be empty.",
+        )
+
+    judge = _resolve_judge(req.judge_name, req.rubric_id)
+    pipeline = EvaluationPipeline(judge=judge)
+
+    report: EvaluationReport = pipeline.evaluate_batch(
+        items=req.items,
+        title=req.title,
+    )
+
+    return report.model_dump()
+

@@ -5,6 +5,23 @@ All notable changes to ARBITER will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - Phase 8 Explainability & Monitoring Dashboard
+
+### Added
+- **Full-Featured React & Plotly Observability Dashboard** (`dashboard/index.html`, `dashboard/package.json`):
+  - **Panel 1 & 2: Inter-Judge Agreement Heatmap**: Pairwise Cohen's Kappa matrix rendered with Plotly.js.
+  - **Panel 3: ECE Calibration & Reliability Curve**: Stated confidence versus empirical accuracy scatter and bin diagram.
+  - **Panel 4: Longitudinal Drift Timeline**: Real-time Population Stability Index (PSI) trendlines with warning/critical threshold boundaries.
+  - **Panel 5: Judge Health Matrix**: Real-time trust score tracking, operational tier status badges, and error rates.
+  - **Panel 6: Red Team Robustness Profile**: Polar radar chart showing evaluator resilience across the 5 attack vectors.
+  - **Panel 7: Interactive Knowledge Graph Explorer**: D3.js force-directed topology map for Neo4j node/edge networks.
+  - **Panel 8: Live Evaluation & Verification Inspector**: Live browser testing harness with natural language critique verification and restitution display.
+- **REST API Endpoints**:
+  - `GET /dashboard`: Directly serves the compiled, responsive single-page application dashboard from the FastAPI gateway.
+- **CLI Commands**:
+  - `arbiter dashboard`: Launches the API gateway server and opens the browser to the dashboard control center.
+- Full test suite expanded to 123 passing tests.
+
 ## [0.7.0] - Phase 7 Adversarial Red Teaming & Robustness ($\Delta S_{adv}$)
 
 ### Added

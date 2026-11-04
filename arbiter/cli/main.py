@@ -986,6 +986,26 @@ def redteam_mutate_cmd(
     console.print(table)
 
 
+@app.command("dashboard")
+def dashboard_cmd(
+    host: str = typer.Option("127.0.0.1", "--host", "-h", help="Bind socket host."),
+    port: int = typer.Option(8000, "--port", "-p", help="Bind socket port."),
+    open_browser: bool = typer.Option(False, "--open", help="Open default web browser automatically."),
+):
+    """Launch the ARBITER Explainability & Monitoring Dashboard."""
+    import uvicorn
+    import webbrowser
+
+    url = f"http://{host}:{port}/dashboard"
+    console.print(f"[bold green]Launching ARBITER Explainability Dashboard on {url}[/bold green]")
+    if open_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+    uvicorn.run("arbiter.api.main:app", host=host, port=port)
+
+
 @app.command("serve")
 
 

@@ -1,7 +1,9 @@
 """FastAPI route definitions for evaluation and health monitoring."""
 
+from pathlib import Path
 from typing import Any, Dict, List
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import HTMLResponse
 
 from arbiter.api.schemas import (
     BatchEvaluationRequest,
@@ -375,6 +377,21 @@ def run_redteam_endpoint(req: RedTeamRequest) -> RedTeamResponse:
         remediation_recommendations=report.remediation_recommendations,
         results=[r.model_dump() for r in report.results],
     )
+
+
+@router.get("/dashboard", response_class=HTMLResponse, tags=["Dashboard"])
+def get_dashboard() -> HTMLResponse:
+    """Serve the ARBITER React + Plotly + D3 Explainability Dashboard."""
+    dashboard_path = Path("dashboard/index.html")
+    if not dashboard_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dashboard interface file not found.",
+        )
+    with open(dashboard_path, "r", encoding="utf-8") as f:
+        html_content = f.read()
+    return HTMLResponse(content=html_content)
+
 
 
 

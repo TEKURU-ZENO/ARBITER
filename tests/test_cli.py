@@ -259,6 +259,13 @@ def test_cli_redteam_mutate():
     assert "instruction_injection" in result.stdout
 
 
+def test_cli_dashboard_help():
+    result = runner.invoke(app, ["dashboard", "--help"])
+    assert result.exit_code == 0
+    assert "Explainability & Monitoring Dashboard" in result.stdout
+
+
+
 
 
 

@@ -15,7 +15,10 @@ from arbiter.judges.correctness import CorrectnessJudge
 from arbiter.judges.reasoning import ReasoningJudge
 from arbiter.judges.rubric_judge import RubricJudge
 
+from arbiter.verifier.hallucination import GroundedVerifier, VerificationAudit
+from arbiter.verifier.claim_extractor import CritiqueClaimExtractor
 from arbiter.debate.council import JudgeCouncil, CouncilVerdict
+
 from arbiter.debate.debate_engine import DeliberativeDebateEngine
 from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer, JudgeReliabilityReport
 
@@ -473,7 +476,100 @@ def debate_cmd(
     console.print(f"Final Weighted Consensus: [bold cyan]{verdict.consensus_score:.1f} / 100[/bold cyan]\n")
 
 
+@app.command("verify")
+def verify_cmd(
+    target: Optional[str] = typer.Argument(None, help="Path to input JSON file or prompt string."),
+    prompt: Optional[str] = typer.Option(None, "--prompt", "-p", help="Target prompt."),
+    response: Optional[str] = typer.Option(None, "--response", "-r", help="Candidate model response."),
+    reference: Optional[str] = typer.Option(None, "--reference", help="Ground truth reference answer."),
+    judge_name: str = typer.Option("correctness", "--judge", "-j", help="Judge to evaluate and verify."),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="File to save JSON verification audit."),
+):
+    """Verify a judge's natural language critique against response evidence using NLI."""
+    eval_prompt = prompt
+    eval_response = response
+    eval_reference = reference
+
+    if target:
+        target_path = Path(target)
+        if target_path.exists() and target_path.is_file():
+            with open(target_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            eval_prompt = data.get("prompt", eval_prompt)
+            eval_response = data.get("response", eval_response)
+            eval_reference = data.get("reference", eval_reference)
+        else:
+            if not eval_prompt:
+                eval_prompt = target
+
+    if not eval_prompt or not eval_response:
+        console.print("[bold red]Error:[/bold red] Both prompt and response are required for verification.")
+        raise typer.Exit(code=1)
+
+    # 1. Run judge evaluation
+    judge = _resolve_judge(judge_name)
+    pipeline = EvaluationPipeline(judge=judge)
+    verdict = pipeline.evaluate(prompt=eval_prompt, response=eval_response, reference=eval_reference)
+
+    # 2. Run Grounded Verification loop
+    verifier = GroundedVerifier()
+    with console.status("[bold cyan]Running Grounded Evidence & NLI Verification...[/bold cyan]"):
+        audit = verifier.verify_judge(
+            verdict=verdict,
+            candidate_response=eval_response,
+            reference_text=eval_reference,
+        )
+
+    status_color = "red" if audit.is_judge_hallucinating else "green"
+    status_label = "FLAGGED AS HALLUCINATING" if audit.is_judge_hallucinating else "VERIFIED GROUNDED"
+
+    table = Table(title=f"ARBITER Grounded Verification Audit: {judge_name}", border_style=status_color)
+    table.add_column("Claim ID", style="bold yellow")
+    table.add_column("Critique Claim Assertion", style="bold white")
+    table.add_column("Type", style="dim")
+    table.add_column("NLI Status", justify="center")
+    table.add_column("Hallucination?", justify="center")
+
+    for rec in audit.records:
+        nli_color = "green" if rec.nli_verdict.label == "ENTAILMENT" else ("red" if rec.nli_verdict.label == "CONTRADICTION" else "yellow")
+        hal_badge = "[bold red]YES[/bold red]" if rec.is_hallucination else "[green]NO[/green]"
+        table.add_row(
+            rec.claim.claim_id,
+            rec.claim.text[:60] + "..." if len(rec.claim.text) > 60 else rec.claim.text,
+            rec.claim.claim_type,
+            f"[{nli_color}]{rec.nli_verdict.label}[/{nli_color}]",
+            hal_badge,
+        )
+
+    console.print(table)
+
+    summary_content = [
+        f"[bold]Judge Status:[/bold] [{status_color}]{status_label}[/{status_color}]",
+        f"[bold]Original Assigned Score:[/bold] {audit.original_score:.1f} / 100",
+        f"[bold]Corrected Score (Restitution):[/bold] [bold cyan]{audit.corrected_score:.1f} / 100[/bold cyan]",
+        f"[bold]Hallucination Rate:[/bold] {audit.hallucination_rate * 100:.1f}%",
+        f"[bold]Total Claims Verified:[/bold] {audit.total_claims_analyzed} (Entailed: {audit.verified_claims_count}, Contradicted: {audit.hallucinated_claims_count})",
+        f"[bold]Judge Reliability Trust Penalty:[/bold] -{audit.trust_penalty:.1f} pts",
+    ]
+
+    console.print(
+        Panel(
+            "\n".join(summary_content),
+            title="[bold yellow]Verification Loop Summary[/bold yellow]",
+            border_style=status_color,
+        )
+    )
+
+    if output:
+        out_p = Path(output)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_p, "w", encoding="utf-8") as f:
+            f.write(audit.model_dump_json(indent=2))
+        console.print(f"[bold green]Verification audit saved to:[/bold green] {out_p}")
+
+
 @app.command("serve")
+
 
 
 def serve_cmd(

@@ -8,9 +8,9 @@
 | **v0.1.0** | Phase 1 | Core Evaluation Engine, FastAPI, CLI, Rubrics, Reports | **Completed** ✅ |
 | **v0.2.0** | Phase 2 | Statistical Reliability (Kappa, ECE, Bayesian intervals) | **Completed** ✅ |
 | **v0.3.0** | Phase 3 | Multi-Agent Deliberative Judge Council & LangGraph Debate | **Completed** ✅ |
-| **v0.4.0** | Phase 4 | Grounded Evidence Verification & NLI Cross-Encoder | **Next Up** 🚀 |
+| **v0.4.0** | Phase 4 | Grounded Evidence Verification & NLI Cross-Encoder | **Completed** ✅ |
+| **v0.5.0** | Phase 5 | Neo4j Trust Knowledge Graph & GraphRAG Memory | **Next Up** 🚀 |
 
-| **v0.5.0** | Phase 5 | Neo4j Trust Knowledge Graph & GraphRAG Memory | Scheduled |
 | **v0.6.0** | Phase 6 | Multi-Dimensional Longitudinal Drift Observatory | Scheduled |
 | **v0.7.0** | Phase 7 | Automated Adversarial Prompt Mutation Engine | Scheduled |
 | **v0.8.0** | Phase 8 | React + Plotly + D3 Explainability Dashboard | Scheduled |

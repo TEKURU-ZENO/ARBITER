@@ -1,7 +1,22 @@
 """Unit and route tests for FastAPI endpoints."""
 
-from arbiter.api.routes import health_check, list_rubrics, judge_single, evaluate_batch, audit_reliability, evaluate_council
-from arbiter.api.schemas import SingleJudgeRequest, BatchEvaluationRequest, ReliabilityAuditRequest, CouncilEvaluationRequest
+from arbiter.api.routes import (
+    health_check,
+    list_rubrics,
+    judge_single,
+    evaluate_batch,
+    audit_reliability,
+    evaluate_council,
+    verify_judge_endpoint,
+)
+from arbiter.api.schemas import (
+    SingleJudgeRequest,
+    BatchEvaluationRequest,
+    ReliabilityAuditRequest,
+    CouncilEvaluationRequest,
+    JudgeVerificationRequest,
+)
+
 
 
 
@@ -77,6 +92,21 @@ def test_council_endpoint():
     assert 0.0 <= res.consensus_confidence <= 1.0
     assert len(res.judge_verdicts) >= 3
     assert res.total_rounds >= 1
+
+
+def test_verify_endpoint():
+    req = JudgeVerificationRequest(
+        prompt="Explain recursion.",
+        response="Recursion is a programming technique where a function calls itself to solve smaller subproblems.",
+        judge_name="correctness",
+    )
+    res = verify_judge_endpoint(req)
+    assert "correctness" in res.judge_name
+    assert res.original_score >= 0.0
+
+    assert res.corrected_score >= res.original_score
+    assert isinstance(res.is_judge_hallucinating, bool)
+
 
 
 

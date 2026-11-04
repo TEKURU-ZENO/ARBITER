@@ -125,3 +125,22 @@ def test_cli_debate():
     assert "Final Weighted Consensus" in result.stdout
 
 
+def test_cli_verify():
+    result = runner.invoke(
+        app,
+        [
+            "verify",
+            "--prompt",
+            "What is binary search?",
+            "--response",
+            "Binary search is an efficient algorithm for finding an item from a sorted list of items by repeatedly dividing the search interval in half.",
+            "--judge",
+            "correctness",
+        ],
+    )
+    assert result.exit_code == 0
+    assert "Verification Audit" in result.stdout
+    assert "Verification Loop Summary" in result.stdout
+
+
+

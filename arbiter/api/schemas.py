@@ -88,4 +88,25 @@ class CouncilEvaluationResponse(BaseModel):
     latency_ms: float
 
 
+class JudgeVerificationRequest(BaseModel):
+    prompt: str
+    response: str
+    judge_name: str = "correctness"
+    reference: Optional[str] = None
+
+
+class JudgeVerificationResponse(BaseModel):
+    judge_name: str
+    original_score: float
+    corrected_score: float
+    is_judge_hallucinating: bool
+    hallucination_rate: float
+    total_claims_analyzed: int
+    verified_claims_count: int
+    hallucinated_claims_count: int
+    trust_penalty: float
+
+
+
+
 

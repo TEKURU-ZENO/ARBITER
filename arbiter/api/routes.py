@@ -12,9 +12,13 @@ from arbiter.api.schemas import (
     ReliabilityAuditResponse,
     CouncilEvaluationRequest,
     CouncilEvaluationResponse,
+    JudgeVerificationRequest,
+    JudgeVerificationResponse,
 )
+from arbiter.verifier.hallucination import GroundedVerifier
 from arbiter.debate.council import JudgeCouncil
 from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer
+
 
 
 from arbiter.evaluation.pipeline import EvaluationPipeline
@@ -146,6 +150,34 @@ def evaluate_council(req: CouncilEvaluationRequest) -> CouncilEvaluationResponse
         critic_summary=verdict.critic_summary,
         latency_ms=verdict.latency_ms,
     )
+
+
+@router.post("/v1/verify", response_model=JudgeVerificationResponse, tags=["Verification"])
+def verify_judge_endpoint(req: JudgeVerificationRequest) -> JudgeVerificationResponse:
+    """Audit and verify a judge's natural language critique against response evidence using NLI."""
+    judge = _resolve_judge(req.judge_name)
+    pipeline = EvaluationPipeline(judge=judge)
+    verdict = pipeline.evaluate(prompt=req.prompt, response=req.response, reference=req.reference)
+
+    verifier = GroundedVerifier()
+    audit = verifier.verify_judge(
+        verdict=verdict,
+        candidate_response=req.response,
+        reference_text=req.reference,
+    )
+
+    return JudgeVerificationResponse(
+        judge_name=audit.judge_name,
+        original_score=audit.original_score,
+        corrected_score=audit.corrected_score,
+        is_judge_hallucinating=audit.is_judge_hallucinating,
+        hallucination_rate=audit.hallucination_rate,
+        total_claims_analyzed=audit.total_claims_analyzed,
+        verified_claims_count=audit.verified_claims_count,
+        hallucinated_claims_count=audit.hallucinated_claims_count,
+        trust_penalty=audit.trust_penalty,
+    )
+
 
 
 

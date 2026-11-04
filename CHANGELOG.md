@@ -5,7 +5,19 @@ All notable changes to ARBITER will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - Phase 4 Grounded Evidence Verification & NLI Cross-Encoder
+
+### Added
+- **Critique & Claim Extraction**: Decomposes natural language critiques and weakness assertions into atomic verifiable claims (`arbiter.verifier.claim_extractor`).
+- **Evidence Retrieval & AST Inspection**: Extracts code AST structures (`def`, `class`, `for`, `while`, `try`) and textual spans using lexical/semantic relevance scoring (`arbiter.verifier.evidence`).
+- **NLI Cross-Encoder Models**: Natural Language Inference engine categorizing premise-hypothesis relationships into `ENTAILMENT`, `CONTRADICTION`, and `NEUTRAL` (`arbiter.verifier.nli`).
+- **Judge Hallucination Detection & Restitution**: Detects false judge critiques, computes judge hallucination rates, applies score restitution to candidate models, and calculates trust score penalties (`arbiter.verifier.hallucination`).
+- **CLI Commands**: `arbiter verify` command to audit judge critiques against grounded evidence.
+- **REST API Endpoint**: `POST /v1/verify` for programmatic grounded verification audits.
+- Full test suite expanded to 68 passing tests.
+
 ## [0.3.0] - Phase 3 Multi-Agent Judge Council & Deliberative Debate
+
 
 ### Added
 - **Specialized Evaluator Personas**:

@@ -47,8 +47,9 @@ from arbiter.api.schemas import (
 def test_health_endpoint():
     res = health_check()
     assert res.status == "healthy"
-    assert res.version == "0.1.0"
+    assert res.version == "1.0.0"
     assert res.service == "arbiter-trust-api"
+
 
 
 def test_rubrics_endpoint():

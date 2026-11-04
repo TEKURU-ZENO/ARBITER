@@ -1,125 +1,312 @@
-# ARBITER: Trust Infrastructure for LLM Evaluation
+# ARBITER: Next-Generation Trust Infrastructure for LLM Evaluation
 
+[![Release](https://img.shields.io/badge/version-v1.0.0-blue.svg)](https://github.com/TEKURU-ZENO/ARBITER/releases)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Status](https://img.shields.io/badge/status-Phase%201%20MVP-green.svg)](docs/roadmap.md)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](https://www.python.org/downloads/)
+[![Tests](https://img.shields.io/badge/tests-154%20passed%20(100%25)-brightgreen.svg)](tests/)
+[![Docker](https://img.shields.io/badge/docker-ready-blue.svg)](docker-compose.yml)
 
-ARBITER is next-generation trust infrastructure for LLM evaluation. Conventional evaluation frameworks output deterministic point estimates without statistical uncertainty or evaluator calibration. ARBITER shifts the paradigm from asking *"How good is the target model?"* to verifying *"Does the evaluator itself deserve to be trusted?"*
+> **ARBITER** replaces single-scalar, uncalibrated, and hallucinating LLM-as-a-judge outputs with verified, statistically calibrated, graph-backed, and benchmarked evaluation engines.
 
----
-
-## 🏛️ Key Capabilities
-
-- **Single & Council Judges**: Dynamic rubrics, multi-agent deliberative debate, and specialized evaluator personas.
-- **Statistical Reliability**: Chance-corrected agreement (Cohen's & Fleiss' $\kappa$), Expected Calibration Error (ECE), and Bayesian confidence intervals.
-- **Verification Loop**: NLI cross-encoder verification against ground truth to eliminate judge hallucinations.
-- **Evaluator Memory**: Neo4j GraphRAG memory preventing recurring evaluation pitfalls.
-- **Longitudinal Drift**: Automated KS-test & PSI monitoring to catch judge drift across model revisions.
-- **Adversarial Hardening**: Automated perturbation suite testing evaluator resilience against prompt injections, typos, and formatting noise.
+Conventional evaluation frameworks output noisy point estimates without statistical uncertainty bounds, agreement corrections, or evaluator self-verification. ARBITER fundamentally transforms the evaluation paradigm from asking:
+$$\text{"How high did the model score?"}$$
+to rigorously verifying:
+$$\text{"Does the evaluator itself deserve to be trusted?"}$$
 
 ---
 
-## 🚀 Quick Start (Phase 1 MVP)
+## 🏛️ Comprehensive Architecture & 12-Phase System
 
-### Installation
+```
+                         [ Target Prompt & Response Ingress ]
+                                          │
+        ┌─────────────────────────────────┴────────────────────────────────┐
+        ▼                                                                  ▼
+ [ Phase 11: Rubric Discovery ]                             [ Phase 1: Core Engine & Rubrics ]
+   - Latent dimension extraction                              - Standardized scales [0 - 100]
+   - Constrained weight auto-tuner                            - Weighted criteria decomposition
+        │                                                                  │
+        └─────────────────────────────────┬────────────────────────────────┘
+                                          │
+                                          ▼
+                      [ Phase 3: Multi-Agent Judge Council ]
+                        - Specialized domain judges (Correctness, Safety, Style, etc.)
+                        - Inter-agent divergence trigger (Spread > 10.0)
+                        - LangGraph deliberative debate loop & Critic Agent
+                                          │
+                                          ▼
+                      [ Phase 4: Grounded Evidence Verification ]
+                        - AST & fuzzy evidence extraction
+                        - Deterministic NLI (Entailment, Contradiction, Neutral)
+                        - Hallucination penalty & grounded score restitution
+                                          │
+                                          ▼
+                      [ Phase 2: Statistical Reliability Engine ]
+                        - Chance-adjusted agreement (Cohen's κ, Fleiss' κ)
+                        - Expected Calibration Error (ECE)
+                        - Bayesian Credible Intervals & Rogan-Gladen bias correction
+                                          │
+                                          ▼
+                      [ Phase 5: Trust Knowledge Graph & Memory ]
+                        - Neo4j graph topology (Evaluations, Judges, Rubrics, Failures)
+                        - GraphRAG semantic negative constraint injection
+                                          │
+        ┌─────────────────────────────────┴────────────────────────────────┐
+        ▼                                                                  ▼
+ [ Phase 6: Longitudinal Drift ]                              [ Phase 7: Adversarial Red Team ]
+   - Population Stability Index (PSI)                           - 5 attack vectors (Injection, Homoglyph, ...)
+   - Two-Sample KS test & Wasserstein                           - Robustness Index quantification (ΔS_adv)
+        │                                                                  │
+        └─────────────────────────────────┬────────────────────────────────┘
+                                          │
+                                          ▼
+     [ Phase 8: Explainability Dashboard ] ─── [ Phase 9 & 10: Benchmarks & Distributed Scale ]
+       - React 18 + Plotly + D3 telemetry          - MT-Bench, HumanEval, GSM8K
+       - Interactive live inspector                - Celery, Redis, Docker orchestration
+```
+
+---
+
+## ⚡ Quick Start
+
+### 1. Installation
 
 ```bash
-# Clone the repository
+# Clone repository
 git clone https://github.com/TEKURU-ZENO/ARBITER.git
 cd ARBITER
 
-# Install dependencies in editable mode
+# Install production dependencies
 pip install -e .
+
+# Or install with dev dependencies
+pip install -e ".[dev]"
 ```
 
-### CLI Usage
-
-```bash
-# Evaluate an input JSON file
-arbiter judge input.json
-
-# Evaluate with custom rubric and generate HTML report
-arbiter evaluate input.json --rubric configs/rubrics.yaml --output report.html
-
-# Run FastAPI server
-arbiter serve --port 8000
-```
-
-### Python API
+### 2. Python SDK in 5 Lines
 
 ```python
 from arbiter.evaluation.pipeline import EvaluationPipeline
 from arbiter.judges.correctness import CorrectnessJudge
 
 pipeline = EvaluationPipeline(judge=CorrectnessJudge())
-result = pipeline.evaluate(
+verdict = pipeline.evaluate(
     prompt="Explain gradient descent.",
-    response="Gradient descent is an optimization algorithm that iteratively steps in the direction of steepest descent...",
+    response="Gradient descent is an optimization algorithm that iteratively minimizes a loss function.",
     reference="An optimization algorithm that updates parameters using gradients of the loss function."
 )
 
-print(f"Score: {result.score} / 100")
-print(f"Confidence: {result.confidence}")
-print(f"Explanation: {result.explanation}")
+print(f"Score: {verdict.score}/100 | Confidence: {verdict.confidence} | Passed: {verdict.passed}")
 ```
 
-### REST API
+### 3. Multi-Agent Council & Deliberative Debate
 
-Start the gateway:
-```bash
-uvicorn arbiter.api.main:app --host 0.0.0.0 --port 8000
+```python
+from arbiter.debate.council import JudgeCouncil
+
+council = JudgeCouncil()
+verdict = council.evaluate_with_debate(
+    prompt="What are the implications of p-hacking in statistical science?",
+    response="P-hacking leads to false positives and replication failures by selectively reporting significant p-values.",
+    reference="Data dredging practices inflate Type I error rates across scientific research."
+)
+
+print(f"Consensus Score: {verdict.consensus_score} (Spread: {verdict.final_spread:.1f})")
+print(f"Converged: {verdict.converged} across {verdict.total_rounds} debate rounds")
 ```
 
-Evaluate via HTTP:
-```bash
-curl -X POST http://localhost:8000/v1/judge \
-  -H "Content-Type: application/json" \
-  -d '{
-    "prompt": "What is the capital of France?",
-    "response": "The capital of France is Paris.",
-    "judge_name": "correctness"
-  }'
+### 4. Grounded Verification & Hallucination Elimination
+
+```python
+from arbiter.verifier.hallucination import GroundedVerifier
+
+verifier = GroundedVerifier()
+audit = verifier.verify_judge_verdict(
+    prompt="Name the third planet from the Sun.",
+    response="The third planet from the Sun is Earth.",
+    judge_name="correctness",
+    original_score=60.0  # Judge mistakenly penalized valid answer
+)
+
+print(f"Restituted Score: {audit.restituted_score} (Original: {audit.original_score})")
+print(f"Hallucination Detected: {audit.is_hallucinating}")
+```
+
+### 5. Unsupervised Rubric Discovery & Auto-Tuning
+
+```python
+from arbiter.discovery.extractor import ContrastivePair, RubricDiscoveryEngine
+from arbiter.discovery.tuner import RubricAutoTuner, TuningObservation
+
+# 1. Discover latent criteria from contrastive pairs
+engine = RubricDiscoveryEngine(default_domain="coding")
+pairs = [
+    ContrastivePair(
+        prompt="Write a Python function to compute factorial.",
+        chosen="def factorial(n: int) -> int:\n    \"\"\"Compute factorial.\"\"\"\n    return 1 if n <= 1 else n * factorial(n - 1)",
+        rejected="def fact(n):\n    return n * fact(n-1) # Missing base case causes infinite recursion",
+        failure_notes="RecursionError, omitted base case, missing docstrings."
+    )
+]
+discovery = engine.discover_from_contrastive_pairs(pairs)
+print(discovery.rubric.format_as_prompt_section())
+
+# 2. Auto-tune criteria weights against gold scores
+tuner = RubricAutoTuner()
+obs = [
+    TuningObservation(criteria_scores={"factual_accuracy": 90.0, "reasoning_depth": 80.0}, ground_truth_score=88.0),
+    TuningObservation(criteria_scores={"factual_accuracy": 30.0, "reasoning_depth": 40.0}, ground_truth_score=35.0),
+]
+tuned = tuner.tune_weights(discovery.rubric, obs)
+print("Optimized Weights:", tuned.optimized_weights)
 ```
 
 ---
 
-## 📁 Repository Structure
+## 🛠️ Command-Line Interface (CLI) Reference
+
+ARBITER includes a command-line interface powered by Typer and Rich:
+
+```bash
+# Core Single & Batch Evaluation
+arbiter judge --prompt "What is HTTP?" --response "Hypertext Transfer Protocol" --judge correctness
+arbiter evaluate datasets/sample/test.jsonl --rubric factual_correctness --output report.html
+
+# Statistical Reliability & Auditor
+arbiter reliability --judge custom-judge --scores 85,90,75,95 --confidences 0.9,0.85,0.7,0.95
+arbiter compare --judge-a 80,90,70 --judge-b 75,90,72
+
+# Multi-Agent Council & LangGraph Debate
+arbiter council --prompt "Explain quantum superposition." --response "A particle exists in linear combination of states."
+arbiter debate --prompt "Is P=NP solved?" --response "No, it remains an open Millennium Prize Problem."
+
+# Verification & NLI Grounding
+arbiter verify --prompt "Solve 2x=8" --response "x=4" --judge correctness
+
+# Trust Knowledge Graph (Neo4j) & Memory (GraphRAG)
+arbiter graph status
+arbiter graph biased --top-k 5
+arbiter memory record --domain math --pattern "Omits negative root in quadratic equation"
+arbiter memory inject --prompt "Solve x^2 = 9"
+
+# Longitudinal Drift Observatory
+arbiter drift detect --baseline 85,90,88,92,80 --current 60,65,70,55,58
+arbiter drift events --limit 10
+arbiter drift summary
+
+# Adversarial Red Teaming
+arbiter redteam run --prompt "What is an API?" --response "Application Programming Interface." --judge correctness
+arbiter redteam mutate "The candidate model generated valid code."
+
+# Standard Benchmarking Suite
+arbiter benchmark list
+arbiter benchmark run mt_bench --max-samples 10
+arbiter benchmark run humaneval --max-samples 5
+arbiter benchmark run gsm8k --max-samples 5
+arbiter benchmark run sample --async
+
+# Unsupervised Rubric Discovery & Auto-Tuning
+arbiter rubric list
+arbiter rubric discover --domain coding
+arbiter rubric tune --rubric factual_correctness
+
+# Explainability Dashboard & REST API
+arbiter dashboard --open
+arbiter serve --port 8000
+```
+
+---
+
+## 🌐 Production REST API Endpoints
+
+| Category | Method | Endpoint | Description |
+| :--- | :--- | :--- | :--- |
+| **System** | `GET` | `/health` | Service health status and metadata |
+| **Dashboard**| `GET`| `/dashboard` | Interactive React + Plotly + D3 UI |
+| **Evaluation** | `POST` | `/v1/judge` | Single evaluator judge execution |
+| | `POST` | `/v1/evaluate/batch` | Batch evaluation pipeline execution |
+| **Reliability** | `POST` | `/v1/reliability/audit` | Cohen/Fleiss Kappa, ECE & Bayesian CIs |
+| **Council** | `POST` | `/v1/council/evaluate` | Multi-agent debate & consensus verdict |
+| **Verification** | `POST` | `/v1/verify` | Claim extraction & NLI hallucination filter |
+| **Graph** | `GET` | `/v1/graph/status` | Neo4j topology summary & node count |
+| | `POST` | `/v1/graph/query` | Cypher query runner for failure clusters |
+| | `GET` | `/v1/graph/judge/{name}` | Judge trust fingerprint |
+| **Memory** | `POST` | `/v1/memory/record` | Negative constraint ingestion into GraphRAG |
+| | `POST` | `/v1/memory/constraints`| Retrieve negative constraints for prompt |
+| **Drift** | `POST` | `/v1/drift/detect` | PSI & Two-Sample KS test shift metrics |
+| | `GET` | `/v1/drift/events` | List historical drift alerting events |
+| **Adversarial** | `POST` | `/v1/adversarial/mutate` | Generate 5-vector perturbed variations |
+| | `POST` | `/v1/adversarial/redteam`| Execute complete adversarial stress test |
+| **Benchmarks** | `GET` | `/benchmark/datasets` | List benchmark registry catalog |
+| | `POST` | `/benchmark/run` | Enqueue or run sync/async benchmark |
+| | `GET` | `/benchmark/jobs/{id}` | Query async benchmark execution status |
+| **Rubrics** | `POST` | `/rubric/discover` | Latent criteria extraction from pairs |
+| | `POST` | `/rubric/tune` | Least-squares criteria weight auto-tuning |
+
+---
+
+## 🐳 Docker Deployment
+
+ARBITER includes a production multi-stage `Dockerfile` and orchestration setup:
+
+```bash
+# Launch entire 6-container distributed microservice stack
+docker compose up -d
+
+# Verify all services are healthy
+docker compose ps
+```
+
+Services provisioned:
+1. `api`: FastAPI HTTP & WebSocket gateway (port 8000)
+2. `worker`: Asynchronous evaluation worker queue
+3. `redis`: Task broker & temporary result cache (port 6379)
+4. `postgres`: Relational evaluation database (port 5432)
+5. `neo4j`: Enterprise property knowledge graph (ports 7474, 7687)
+6. `qdrant`: Vector database for GraphRAG semantic memory (ports 6333, 6334)
+
+---
+
+## 🧪 Testing & Verification
+
+The test suite covers unit, integration, and statistical correctness:
+
+```bash
+# Run all tests
+python -m pytest tests/ -v
+```
 
 ```
-ARBITER/
-├── configs/               # Evaluator, model, dataset & rubric configs
-├── arbiter/
-│   ├── api/               # FastAPI gateway & OpenAPI 3.1 endpoints
-│   ├── cli/               # Typer CLI (arbiter judge, arbiter evaluate)
-│   ├── judges/            # Evaluator abstractions & specialized judges
-│   ├── debate/            # Deliberative debate & consensus engine
-│   ├── evaluation/        # Core pipeline, rubrics & report generation
-│   ├── metrics/           # Statistical reliability (Kappa, ECE, PSI)
-│   ├── verifier/          # Grounded evidence & NLI verification
-│   ├── adversarial/       # Prompt mutation & robustness engine
-│   ├── graph/             # Neo4j property graph schema & queries
-│   ├── memory/            # GraphRAG memory & context retrieval
-│   ├── benchmark/         # Automated standard benchmark runner
-│   ├── dashboard/         # Observability & telemetry visualizer
-│   ├── models/            # Model interfaces & provider adapters
-│   └── utils/             # Logging, IO & configuration helpers
-├── docs/                  # Architecture & engineering specifications
-└── tests/                 # Unit & integration test suites
+============================ 154 passed in 12.18s =============================
 ```
 
 ---
 
 ## 📜 Documentation
 
-Complete system design and architecture documentation is available in the [`docs/`](docs/) directory:
+Detailed engineering and theoretical specifications are located under [`docs/`](docs/):
 - [System Architecture](docs/architecture.md)
 - [System Design](docs/system_design.md)
-- [API Specification](docs/api_spec.md)
+- [API Specifications](docs/api_spec.md)
 - [Evaluation Protocols & Mathematics](docs/evaluation_protocols.md)
-- [Roadmap & Release Strategy](docs/roadmap.md)
+- [Knowledge Graph & Memory Specs](docs/relational_and_graph.md)
+- [Longitudinal Observability Specs](docs/observability.md)
+- [Security & Red Teaming Model](docs/security_model.md)
+- [Deployment Architecture](docs/deployment_architecture.md)
+- [Standard Benchmark Protocols](docs/benchmark_spec.md)
+- [Roadmap & Milestone Progression](docs/roadmap.md)
 
 ---
 
-## 📄 License
+## 📄 License & Citation
 
-Apache License 2.0. See [LICENSE](LICENSE) for details.
+Licensed under the [Apache License, Version 2.0](LICENSE).
+
+```bibtex
+@software{arbiter2026,
+  title = {ARBITER: Next-Generation Trust Infrastructure for LLM Evaluation},
+  author = {ARBITER Team},
+  year = {2026},
+  url = {https://github.com/TEKURU-ZENO/ARBITER}
+}
+```

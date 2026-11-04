@@ -35,6 +35,10 @@ from arbiter.api.schemas import (
     BenchmarkDatasetInfo,
     BenchmarkRunRequest,
     BenchmarkJobResponse,
+    DiscoverRubricRequest,
+    DiscoverRubricResponse,
+    TuneRubricRequest,
+    TuneRubricResponse,
 )
 from arbiter.verifier.hallucination import GroundedVerifier
 from arbiter.debate.council import JudgeCouncil
@@ -49,6 +53,10 @@ from arbiter.benchmark.datasets import DatasetLoader
 from arbiter.benchmark.runner import BenchmarkRunner
 from arbiter.tasks.jobs import get_job_manager, JobStatus
 from arbiter.tasks.worker import submit_async_benchmark, run_benchmark_task
+from arbiter.discovery.extractor import ContrastivePair, RubricDiscoveryEngine
+from arbiter.discovery.tuner import RubricAutoTuner, TuningObservation
+from arbiter.evaluation.rubric import RubricLoader
+
 
 
 _GRAPH_STORE = Neo4jGraphStore(in_memory=True)
@@ -529,6 +537,57 @@ def list_benchmark_jobs(status_filter: str = None, limit: int = 20) -> List[Benc
         )
         for j in jobs
     ]
+
+
+@router.post("/rubric/discover", response_model=DiscoverRubricResponse, tags=["Rubrics"])
+def discover_rubric_endpoint(req: DiscoverRubricRequest) -> DiscoverRubricResponse:
+    """Discover latent evaluation criteria from contrastive pairs and synthesize a rubric."""
+    engine = RubricDiscoveryEngine(default_domain=req.domain)
+    pairs = [
+        ContrastivePair(
+            prompt=p.get("prompt", ""),
+            chosen=p.get("chosen", ""),
+            rejected=p.get("rejected", ""),
+            domain=p.get("domain", req.domain),
+            failure_notes=p.get("failure_notes"),
+        )
+        for p in req.pairs
+    ]
+    res = engine.discover_from_contrastive_pairs(pairs, rubric_id=req.rubric_id, name=req.name)
+    return DiscoverRubricResponse(
+        rubric_id=res.rubric_id,
+        name=res.name,
+        description=res.description,
+        criteria=[c.model_dump() for c in res.criteria],
+        prompt_section=res.rubric.format_as_prompt_section(),
+    )
+
+
+@router.post("/rubric/tune", response_model=TuneRubricResponse, tags=["Rubrics"])
+def tune_rubric_endpoint(req: TuneRubricRequest) -> TuneRubricResponse:
+    """Optimize criteria weights of an existing rubric against empirical observation data."""
+    rubric = RubricLoader.get_rubric(req.rubric_id)
+    tuner = RubricAutoTuner()
+    observations = [
+        TuningObservation(
+            sample_id=obs.get("sample_id"),
+            criteria_scores=obs.get("criteria_scores", {}),
+            ground_truth_score=float(obs.get("ground_truth_score", 50.0)),
+        )
+        for obs in req.observations
+    ]
+    res = tuner.tune_weights(rubric, observations, prune_uninformative=req.prune_uninformative)
+    return TuneRubricResponse(
+        rubric_id=res.rubric_id,
+        original_weights=res.original_weights,
+        optimized_weights=res.optimized_weights,
+        mse_before=res.mse_before,
+        mse_after=res.mse_after,
+        correlation_before=res.correlation_before,
+        correlation_after=res.correlation_after,
+        pruned_criteria=res.pruned_criteria,
+    )
+
 
 
 

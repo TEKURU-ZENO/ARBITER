@@ -6,8 +6,9 @@ from pydantic import BaseModel, Field
 
 class HealthResponse(BaseModel):
     status: str = "healthy"
-    version: str = "0.1.0"
+    version: str = "1.0.0"
     service: str = "arbiter-trust-api"
+
 
 
 class SingleJudgeRequest(BaseModel):
@@ -260,6 +261,39 @@ class BenchmarkJobResponse(BaseModel):
     completed_at: Optional[str] = None
     result: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
+
+
+class DiscoverRubricRequest(BaseModel):
+    domain: str = "general"
+    pairs: List[Dict[str, Any]]
+    rubric_id: Optional[str] = None
+    name: Optional[str] = None
+
+
+class DiscoverRubricResponse(BaseModel):
+    rubric_id: str
+    name: str
+    description: str
+    criteria: List[Dict[str, Any]]
+    prompt_section: str
+
+
+class TuneRubricRequest(BaseModel):
+    rubric_id: str = "factual_correctness"
+    observations: List[Dict[str, Any]]
+    prune_uninformative: bool = True
+
+
+class TuneRubricResponse(BaseModel):
+    rubric_id: str
+    original_weights: Dict[str, float]
+    optimized_weights: Dict[str, float]
+    mse_before: float
+    mse_after: float
+    correlation_before: float
+    correlation_after: float
+    pruned_criteria: List[str]
+
 
 
 

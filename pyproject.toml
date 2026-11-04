@@ -4,15 +4,28 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "arbiter-eval"
-version = "0.1.0"
+version = "1.0.0"
 description = "Next-Generation Trust Infrastructure for LLM Evaluation"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
-authors = [{ name = "ARBITER Team" }]
-keywords = ["llm", "evaluation", "llm-as-a-judge", "reliability", "bayesian", "trust"]
+authors = [{ name = "ARBITER Team", email = "contact@arbiter-eval.ai" }]
+keywords = [
+    "llm",
+    "evaluation",
+    "llm-as-a-judge",
+    "reliability",
+    "bayesian",
+    "trust",
+    "drift",
+    "adversarial",
+    "knowledge-graph",
+    "redteam",
+    "benchmark",
+    "langgraph",
+]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: Apache Software License",
@@ -20,7 +33,10 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Testing",
 ]
 
 dependencies = [
@@ -34,15 +50,29 @@ dependencies = [
     "httpx>=0.24.0",
     "scipy>=1.10.0",
     "scikit-learn>=1.2.0",
-    "numpy>=1.24.0"
+    "numpy>=1.24.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
     "pytest-asyncio>=0.21.0",
-    "ruff>=0.1.0"
+    "build>=1.0.0",
+    "wheel>=0.40.0",
+    "ruff>=0.1.0",
 ]
+distributed = [
+    "redis>=5.0.0",
+    "celery>=5.3.0",
+    "neo4j>=5.14.0",
+    "qdrant-client>=1.7.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/TEKURU-ZENO/ARBITER"
+Repository = "https://github.com/TEKURU-ZENO/ARBITER.git"
+Documentation = "https://github.com/TEKURU-ZENO/ARBITER/tree/main/docs"
+Issues = "https://github.com/TEKURU-ZENO/ARBITER/issues"
 
 [project.scripts]
 arbiter = "arbiter.cli.main:app"
@@ -51,7 +81,8 @@ arbiter = "arbiter.cli.main:app"
 where = ["."]
 include = ["arbiter*"]
 
+[tool.setuptools.package-data]
+arbiter = ["py.typed"]
+
 [tool.pytest.ini_options]
 addopts = "-p no:logfire -p no:pytest_logfire -p no:langsmith_plugin"
-
-

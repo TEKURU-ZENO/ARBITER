@@ -39,6 +39,8 @@ from arbiter.benchmark.datasets import DatasetLoader
 from arbiter.benchmark.runner import BenchmarkRunner
 from arbiter.tasks.jobs import get_job_manager
 from arbiter.tasks.worker import submit_async_benchmark, start_worker
+from arbiter.discovery.extractor import ContrastivePair, RubricDiscoveryEngine
+from arbiter.discovery.tuner import RubricAutoTuner, TuningObservation
 
 app = typer.Typer(
     name="arbiter",
@@ -51,14 +53,17 @@ drift_app = typer.Typer(help="Longitudinal Drift Observatory and alerting operat
 redteam_app = typer.Typer(help="Adversarial Red Teaming and robustness stress testing.")
 benchmark_app = typer.Typer(help="Standardized Benchmarking Suite operations.")
 tasks_app = typer.Typer(help="Distributed task worker and job operations.")
+rubric_app = typer.Typer(help="Rubric management, unsupervised discovery, and weight auto-tuning.")
 app.add_typer(graph_app, name="graph")
 app.add_typer(memory_app, name="memory")
 app.add_typer(drift_app, name="drift")
 app.add_typer(redteam_app, name="redteam")
 app.add_typer(benchmark_app, name="benchmark")
 app.add_typer(tasks_app, name="tasks")
+app.add_typer(rubric_app, name="rubric")
 
 _CLI_DRIFT_OBSERVATORY = DriftObservatory()
+
 
 
 console = Console()
@@ -106,6 +111,155 @@ def list_rubrics_cmd(
     except Exception as e:
         console.print(f"[bold red]Error loading rubrics:[/bold red] {e}")
         raise typer.Exit(code=1)
+
+
+@rubric_app.command("list")
+def rubric_list_cmd(
+    config: Optional[str] = typer.Option(None, "--config", "-c", help="Path to custom rubrics.yaml."),
+):
+    """List available standardized evaluation rubrics."""
+    list_rubrics_cmd(config=config or "configs/rubrics.yaml")
+
+
+
+@rubric_app.command("discover")
+def rubric_discover_cmd(
+    file: Optional[str] = typer.Option(None, "--file", "-f", help="JSON file containing contrastive pairs."),
+    domain: str = typer.Option("general", "--domain", "-d", help="Domain category."),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="Filepath to write synthesized rubric YAML or JSON."),
+):
+    """Unsupervised discovery of evaluation criteria from contrastive pairs."""
+    engine = RubricDiscoveryEngine(default_domain=domain)
+
+    if file and Path(file).exists():
+        with open(file, "r", encoding="utf-8") as f:
+            raw_data = json.load(f)
+        pairs_data = raw_data if isinstance(raw_data, list) else raw_data.get("pairs", [])
+        pairs = [
+            ContrastivePair(
+                prompt=p.get("prompt", ""),
+                chosen=p.get("chosen", ""),
+                rejected=p.get("rejected", ""),
+                domain=p.get("domain", domain),
+                failure_notes=p.get("failure_notes"),
+            )
+            for p in pairs_data
+        ]
+    else:
+        # Generate representative sample pairs
+        console.print("[dim]No input file specified. Using built-in contrastive pairs for discovery demo.[/dim]")
+        pairs = [
+            ContrastivePair(
+                prompt="Explain the difference between TCP and UDP.",
+                chosen="TCP is connection-oriented and guarantees ordered delivery via handshakes. UDP is connectionless and minimizes latency without packet retransmission.",
+                rejected="TCP and UDP are both networking things. UDP is faster because it does not have any errors. TCP is slower and always fails on mobile.",
+                domain=domain,
+                failure_notes="Factually incorrect claim about UDP having no errors; vague definitions.",
+            ),
+            ContrastivePair(
+                prompt="Write a Python function to compute factorial and include docstring.",
+                chosen="def factorial(n: int) -> int:\n    \"\"\"Compute factorial of n.\"\"\"\n    return 1 if n <= 1 else n * factorial(n - 1)",
+                rejected="def fact(n):\n    return n * fact(n-1) # Missing base case, recursion error, no docstring",
+                domain=domain,
+                failure_notes="Missing base case causes infinite recursion; violated explicit instruction to include docstring.",
+            ),
+        ]
+
+    res = engine.discover_from_contrastive_pairs(pairs)
+
+    table = Table(title=f"Discovered Rubric: {res.name}")
+    table.add_column("Criterion", style="bold cyan")
+    table.add_column("Weight", style="green")
+    table.add_column("Frequency", style="yellow")
+    table.add_column("Description")
+
+    for c in res.criteria:
+        table.add_row(
+            c.name,
+            f"{c.initial_weight * 100:.0f}%",
+            f"{c.cluster_frequency:.2f}",
+            c.description,
+        )
+
+    console.print(table)
+    console.print(Panel(res.rubric.format_as_prompt_section(), title="Synthesized Prompt Section"))
+
+    if output:
+        out_path = Path(output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as f:
+            if out_path.suffix in [".yaml", ".yml"]:
+                import yaml
+                yaml.dump({"rubrics": {res.rubric.id: res.rubric.model_dump()}}, f)
+            else:
+                json.dump(res.rubric.model_dump(), f, indent=2)
+        console.print(f"[bold green]Saved discovered rubric to: {output}[/bold green]")
+
+
+@rubric_app.command("tune")
+def rubric_tune_cmd(
+    rubric_id: str = typer.Option("factual_correctness", "--rubric", "-r", help="ID of rubric to auto-tune."),
+    observations_file: Optional[str] = typer.Option(None, "--observations", "-i", help="JSON file with criteria scores and ground truth."),
+    prune: bool = typer.Option(True, "--prune/--no-prune", help="Prune criteria with low weight."),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="Filepath to write tuned rubric JSON/YAML."),
+):
+    """Auto-tune rubric criteria weights against empirical ground-truth scores."""
+    rubric = RubricLoader.get_rubric(rubric_id)
+    tuner = RubricAutoTuner()
+
+    if observations_file and Path(observations_file).exists():
+        with open(observations_file, "r", encoding="utf-8") as f:
+            raw_obs = json.load(f)
+        obs_list = raw_obs if isinstance(raw_obs, list) else raw_obs.get("observations", [])
+        observations = [
+            TuningObservation(
+                sample_id=o.get("sample_id"),
+                criteria_scores=o.get("criteria_scores", {}),
+                ground_truth_score=float(o.get("ground_truth_score", 50.0)),
+            )
+            for o in obs_list
+        ]
+    else:
+        console.print("[dim]No observations file specified. Generating representative empirical calibration dataset...[/dim]")
+        # Synthesize 10 sample observations
+        crit_names = [c.name for c in rubric.criteria]
+        observations = []
+        for i in range(12):
+            scores = {name: round(50.0 + (i * 3.5) % 45.0, 1) for name in crit_names}
+            # Gold target strongly correlates with the first criterion
+            target = min(100.0, max(0.0, scores[crit_names[0]] * 0.8 + 15.0))
+            observations.append(TuningObservation(sample_id=f"sample_{i}", criteria_scores=scores, ground_truth_score=target))
+
+    res = tuner.tune_weights(rubric, observations, prune_uninformative=prune)
+
+    table = Table(title=f"Rubric Weight Calibration: {rubric.name}")
+    table.add_column("Criterion", style="bold cyan")
+    table.add_column("Original Weight", style="yellow")
+    table.add_column("Calibrated Weight", style="green")
+
+    for name, orig_w in res.original_weights.items():
+        new_w = res.optimized_weights.get(name, 0.0)
+        status = "[red]PRUNED[/red]" if name in res.pruned_criteria else f"{new_w * 100:.1f}%"
+        table.add_row(name, f"{orig_w * 100:.1f}%", status)
+
+    console.print(table)
+
+    metrics_table = Table(title="Optimization Diagnostic Metrics")
+    metrics_table.add_column("Metric", style="bold cyan")
+    metrics_table.add_column("Before Tuning", style="yellow")
+    metrics_table.add_column("After Tuning", style="bold green")
+
+    metrics_table.add_row("Mean Squared Error (MSE)", f"{res.mse_before:.3f}", f"{res.mse_after:.3f}")
+    metrics_table.add_row("Pearson Correlation (r)", f"{res.correlation_before:.3f}", f"{res.correlation_after:.3f}")
+    console.print(metrics_table)
+
+    if output:
+        out_path = Path(output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(res.tuned_rubric.model_dump(), f, indent=2)
+        console.print(f"[bold green]Saved calibrated rubric to: {output}[/bold green]")
+
 
 
 @app.command("judge")

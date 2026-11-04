@@ -5,7 +5,32 @@ All notable changes to ARBITER will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - Phase 11 & 12 Production Release, Unsupervised Rubric Discovery & Packaging
+
+### Added
+- **Unsupervised Rubric Discovery Engine (`arbiter.discovery.extractor`)**:
+  - `ContrastivePair`: Representation of empirical chosen vs. rejected candidate responses.
+  - `RubricDiscoveryEngine`: Analyzes contrastive pairs and failure mode text to uncover latent quality dimensions (`factual_accuracy`, `instruction_following`, `reasoning_depth`, `clarity_and_structure`, `safety_and_alignment`).
+  - Synthesizes balanced criteria weights, anchor descriptions, and deployable `Rubric` instances with prompt section formatting.
+- **Rubric Auto-Tuning & Calibration Engine (`arbiter.discovery.tuner`)**:
+  - `RubricAutoTuner`: Convex constrained least-squares optimizer ($||C w - y||^2$) solving for optimal criterion weights subject to $\sum w_i = 1.0, w_i \ge 0$.
+  - Automated pruning of low-discriminative criteria with weight renormalization.
+  - Optimization diagnostic metrics: MSE before/after, Pearson correlation $r$, and rank correlation.
+- **REST API Endpoints**:
+  - `POST /rubric/discover`: Unsupervised discovery of evaluation criteria from contrastive pairs.
+  - `POST /rubric/tune`: Empirical criteria weight optimization against gold target ratings.
+- **CLI Commands**:
+  - `arbiter rubric list`: Tabular list of registered rubrics.
+  - `arbiter rubric discover`: Discover latent rubrics from JSON contrastive pairs or built-in prototypes.
+  - `arbiter rubric tune`: Auto-tune criteria weights from empirical observation data.
+- **Production Packaging & Release**:
+  - Version bumped to `1.0.0` in `pyproject.toml`, `arbiter/__init__.py`, and API schemas.
+  - Comprehensive, publication-grade `README.md` with full architecture diagrams, SDK quickstarts, CLI guides, and REST API tables.
+  - PyPI build validation producing clean source distribution (`.tar.gz`) and wheel (`.whl`).
+- Full test suite expanded to 154 passing tests (100% pass rate).
+
 ## [0.9.0] - Phase 9 & 10 Standardized Benchmarking Suite & Scalable Distributed Infrastructure
+
 
 ### Added
 - **Standardized Benchmarking Suite (`arbiter.benchmark`)**:

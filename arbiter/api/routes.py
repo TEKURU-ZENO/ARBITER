@@ -14,10 +14,23 @@ from arbiter.api.schemas import (
     CouncilEvaluationResponse,
     JudgeVerificationRequest,
     JudgeVerificationResponse,
+    GraphQueryRequest,
+    GraphQueryResponse,
+    JudgeTrustResponse,
+    RecordFailureRequest,
+    RecordFailureResponse,
+    MemoryConstraintRequest,
+    MemoryConstraintResponse,
 )
 from arbiter.verifier.hallucination import GroundedVerifier
 from arbiter.debate.council import JudgeCouncil
 from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer
+from arbiter.graph.neo4j import Neo4jGraphStore
+from arbiter.graph.queries import get_judge_trust_fingerprint
+from arbiter.memory.graphrag import GraphRAGMemory
+
+_GRAPH_STORE = Neo4jGraphStore(in_memory=True)
+_GRAPHRAG_MEMORY = GraphRAGMemory(graph_store=_GRAPH_STORE)
 
 
 
@@ -177,6 +190,68 @@ def verify_judge_endpoint(req: JudgeVerificationRequest) -> JudgeVerificationRes
         hallucinated_claims_count=audit.hallucinated_claims_count,
         trust_penalty=audit.trust_penalty,
     )
+
+
+@router.post("/v1/graph/query", response_model=GraphQueryResponse, tags=["Graph"])
+def query_graph_endpoint(req: GraphQueryRequest) -> GraphQueryResponse:
+    """Execute Cypher query on the Neo4j Knowledge Graph."""
+    try:
+        results = _GRAPH_STORE.execute_cypher(req.cypher, req.parameters or {})
+        return GraphQueryResponse(results=results, count=len(results))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Cypher execution error: {str(e)}",
+        )
+
+
+@router.get("/v1/graph/status", response_model=Dict[str, Any], tags=["Graph"])
+def graph_status_endpoint() -> Dict[str, Any]:
+    """Retrieve node and edge topology statistics from Neo4j Knowledge Graph."""
+    return _GRAPH_STORE.get_summary()
+
+
+@router.get("/v1/trust/{judge}", response_model=JudgeTrustResponse, tags=["Trust"])
+def get_judge_trust_endpoint(judge: str) -> JudgeTrustResponse:
+    """Retrieve historical graph trust score and behavioral fingerprint for a judge."""
+    fingerprint = get_judge_trust_fingerprint(_GRAPH_STORE, judge)
+    return JudgeTrustResponse(**fingerprint)
+
+
+@router.post("/v1/memory/record-failure", response_model=RecordFailureResponse, tags=["Memory"])
+def record_failure_endpoint(req: RecordFailureRequest) -> RecordFailureResponse:
+    """Record a judge evaluation failure into GraphRAG memory and knowledge graph."""
+    failure_id = _GRAPHRAG_MEMORY.record_failure(
+        judge_name=req.judge_name,
+        prompt_text=req.prompt_text,
+        error_type=req.error_type,
+        description=req.description,
+        corrective_payload=req.corrective_payload,
+        domain=req.domain,
+        hallucinated_claim=req.hallucinated_claim,
+    )
+    return RecordFailureResponse(failure_id=failure_id)
+
+
+@router.post("/v1/memory/constraints", response_model=MemoryConstraintResponse, tags=["Memory"])
+def get_memory_constraints_endpoint(req: MemoryConstraintRequest) -> MemoryConstraintResponse:
+    """Retrieve dynamic negative constraints for a prompt and judge based on GraphRAG memory."""
+    matched = _GRAPHRAG_MEMORY.retrieve_relevant_failures(
+        prompt_text=req.prompt_text,
+        judge_name=req.judge_name,
+        top_k=req.top_k,
+    )
+    augmented = _GRAPHRAG_MEMORY.inject_negative_constraints(
+        prompt_text=req.prompt_text,
+        judge_name=req.judge_name,
+        base_system_prompt="",
+        top_k=req.top_k,
+    )
+    return MemoryConstraintResponse(
+        augmented_prompt=augmented,
+        matched_failures=matched,
+    )
+
 
 
 

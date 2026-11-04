@@ -5,6 +5,38 @@ All notable changes to ARBITER will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - Phase 5 Trust Knowledge Graph & GraphRAG Memory
+
+### Added
+- **Neo4j Property Knowledge Graph**:
+  - Schema node models: `JudgeNode`, `PromptNode`, `RubricNode`, `AnswerNode`, and `FailureNode` (`arbiter.graph.schema`).
+  - Typed edge relationships: `SCORED`, `FAILED`, `AGREED_WITH`, `CONTRADICTED`, `MEMORIZED`, `HALLUCINATED_ON`, `OVER_SCORED`, `UNDER_SCORED`, `GENERATED_FROM`, `EVALUATED_WITH`.
+  - Schema constraints and indexes DDL for Neo4j.
+  - `Neo4jGraphStore`: Enterprise property graph manager with automatic cluster connection and seamless in-memory fallback (`arbiter.graph.neo4j`).
+- **Operational Cypher Query Engine**:
+  - `find_most_biased_judges`: Detects judges with systematic leniency or over-scoring bias.
+  - `find_judge_disagreements`: Identifies pairwise contradiction clusters and average score discrepancies.
+  - `find_failure_clusters_by_domain`: Groups failure modes by domain category.
+  - `find_rubric_instabilities`: Traverses high-variance evaluation topologies across rubric versions.
+  - `get_judge_trust_fingerprint`: Graph-backed trust profiling and tier categorization (`arbiter.graph.queries`).
+- **GraphRAG Dynamic Memory Retrieval**:
+  - `SemanticMemoryRetriever`: Normalized multi-hash dense vector embeddings with Qdrant vector database (`:memory:` and cluster) (`arbiter.memory.retrieval`).
+  - `GraphRAGMemory`: Cross-links Neo4j failure nodes with vector index; injects historical failure modes and negative constraints into evaluator prompts (`arbiter.memory.graphrag`).
+- **REST API Endpoints**:
+  - `POST /v1/graph/query`: Execute Cypher query on the trust graph.
+  - `GET /v1/graph/status`: Summary of graph nodes and relationships.
+  - `GET /v1/trust/{judge}`: Historical graph trust fingerprint.
+  - `POST /v1/memory/record-failure`: Record failure into GraphRAG memory.
+  - `POST /v1/memory/constraints`: Retrieve dynamic few-shot negative constraints.
+- **CLI Subcommands**:
+  - `arbiter graph status`: Inspect graph cluster connection and node/edge counts.
+  - `arbiter graph query "<cypher>"`: Run Cypher queries with tabular Rich output.
+  - `arbiter graph biased`: List most biased judges based on graph traversal.
+  - `arbiter memory record`: Record judge failures into knowledge graph and vector store.
+  - `arbiter memory list`: Tabular list of historical failure memories.
+  - `arbiter memory inject`: Preview dynamically injected prompt negative constraints.
+- Full test suite expanded to 93 passing tests.
+
 ## [0.4.0] - Phase 4 Grounded Evidence Verification & NLI Cross-Encoder
 
 ### Added

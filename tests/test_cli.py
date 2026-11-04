@@ -143,4 +143,55 @@ def test_cli_verify():
     assert "Verification Loop Summary" in result.stdout
 
 
+def test_cli_graph_status():
+    result = runner.invoke(app, ["graph", "status"])
+    assert result.exit_code == 0
+    assert "Knowledge Graph Status" in result.stdout
+    assert "Connection Status" in result.stdout
+
+
+def test_cli_graph_query():
+    result = runner.invoke(app, ["graph", "query", "MATCH (j:Judge) RETURN j"])
+    assert result.exit_code == 0
+
+
+def test_cli_graph_biased():
+    result = runner.invoke(app, ["graph", "biased"])
+    assert result.exit_code == 0
+
+
+def test_cli_memory_record_and_inject():
+    rec_result = runner.invoke(
+        app,
+        [
+            "memory",
+            "record",
+            "--judge",
+            "correctness",
+            "--prompt",
+            "Solve linear equation 2x + 5 = 15",
+            "--description",
+            "Failed to notice basic algebraic simplification",
+            "--corrective",
+            "Validate linear arithmetic step by step",
+        ],
+    )
+    assert rec_result.exit_code == 0
+    assert "Failure successfully recorded" in rec_result.stdout
+
+    inject_result = runner.invoke(
+        app,
+        [
+            "memory",
+            "inject",
+            "Solve linear equation 2x + 5 = 15 step by step",
+            "--judge",
+            "correctness",
+        ],
+    )
+    assert inject_result.exit_code == 0
+    assert "Validate linear arithmetic" in inject_result.stdout
+
+
+
 

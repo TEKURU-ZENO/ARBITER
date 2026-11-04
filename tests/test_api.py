@@ -8,6 +8,11 @@ from arbiter.api.routes import (
     audit_reliability,
     evaluate_council,
     verify_judge_endpoint,
+    graph_status_endpoint,
+    query_graph_endpoint,
+    get_judge_trust_endpoint,
+    record_failure_endpoint,
+    get_memory_constraints_endpoint,
 )
 from arbiter.api.schemas import (
     SingleJudgeRequest,
@@ -15,6 +20,9 @@ from arbiter.api.schemas import (
     ReliabilityAuditRequest,
     CouncilEvaluationRequest,
     JudgeVerificationRequest,
+    GraphQueryRequest,
+    RecordFailureRequest,
+    MemoryConstraintRequest,
 )
 
 
@@ -106,6 +114,51 @@ def test_verify_endpoint():
 
     assert res.corrected_score >= res.original_score
     assert isinstance(res.is_judge_hallucinating, bool)
+
+
+def test_graph_endpoints():
+    # 1. Graph status
+    status_res = graph_status_endpoint()
+    assert "total_nodes" in status_res
+    assert "total_edges" in status_res
+
+    # 2. Graph query
+    query_req = GraphQueryRequest(cypher="MATCH (j:Judge) RETURN j")
+    query_res = query_graph_endpoint(query_req)
+    assert query_res.count >= 0
+    assert isinstance(query_res.results, list)
+
+    # 3. Judge trust endpoint
+    trust_res = get_judge_trust_endpoint("correctness-judge")
+    assert trust_res.judge_name == "correctness-judge"
+    assert trust_res.trust_score >= 0.0
+
+
+def test_memory_endpoints():
+    # 1. Record failure
+    rec_req = RecordFailureRequest(
+        judge_name="correctness",
+        prompt_text="Write a Python script for quicksort.",
+        error_type="HALLUCINATION",
+        description="Falsely claimed partition function was missing.",
+        corrective_payload="Search for partition or pivot logic in code.",
+        domain="coding",
+    )
+    rec_res = record_failure_endpoint(rec_req)
+    assert rec_res.failure_id.startswith("fail_")
+    assert rec_res.status == "RECORDED"
+
+    # 2. Retrieve negative constraints
+    const_req = MemoryConstraintRequest(
+        prompt_text="Write a Python script implementing quicksort algorithm",
+        judge_name="correctness",
+        top_k=1,
+    )
+    const_res = get_memory_constraints_endpoint(const_req)
+    assert len(const_res.matched_failures) >= 1
+    assert "HISTORICAL FAILURE MODES" in const_res.augmented_prompt
+    assert "partition or pivot logic" in const_res.augmented_prompt
+
 
 
 

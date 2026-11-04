@@ -107,6 +107,54 @@ class JudgeVerificationResponse(BaseModel):
     trust_penalty: float
 
 
+class GraphQueryRequest(BaseModel):
+    cypher: str
+    parameters: Optional[Dict[str, Any]] = None
+
+
+class GraphQueryResponse(BaseModel):
+    results: List[Dict[str, Any]]
+    count: int
+
+
+class JudgeTrustResponse(BaseModel):
+    judge_name: str
+    judge_id: str
+    trust_score: float
+    status: str
+    contradiction_count: int
+    failure_count: int
+    hallucination_count: int
+    overscore_count: int
+
+
+class RecordFailureRequest(BaseModel):
+    judge_name: str
+    prompt_text: str
+    error_type: str
+    description: str
+    corrective_payload: str
+    domain: str = "general"
+    hallucinated_claim: Optional[str] = None
+
+
+class RecordFailureResponse(BaseModel):
+    failure_id: str
+    status: str = "RECORDED"
+
+
+class MemoryConstraintRequest(BaseModel):
+    prompt_text: str
+    judge_name: Optional[str] = None
+    top_k: int = 2
+
+
+class MemoryConstraintResponse(BaseModel):
+    augmented_prompt: str
+    matched_failures: List[Dict[str, Any]]
+
+
+
 
 
 

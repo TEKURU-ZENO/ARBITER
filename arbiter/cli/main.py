@@ -24,13 +24,25 @@ from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer, JudgeReliab
 
 from arbiter.metrics.cohen import compute_cohen_kappa
 from arbiter.metrics.correlation import compute_correlations
+from arbiter.graph.neo4j import Neo4jGraphStore
+from arbiter.graph.queries import (
+    find_most_biased_judges,
+    find_judge_disagreements,
+    find_failure_clusters_by_domain,
+    get_judge_trust_fingerprint,
+)
+from arbiter.memory.graphrag import GraphRAGMemory
 
 app = typer.Typer(
-
     name="arbiter",
     help="ARBITER: Next-Generation Trust Infrastructure for LLM Evaluation.",
     add_completion=False,
 )
+graph_app = typer.Typer(help="Neo4j Knowledge Graph topology and query operations.")
+memory_app = typer.Typer(help="GraphRAG memory and negative constraint injection.")
+app.add_typer(graph_app, name="graph")
+app.add_typer(memory_app, name="memory")
+
 console = Console()
 
 
@@ -566,6 +578,159 @@ def verify_cmd(
         with open(out_p, "w", encoding="utf-8") as f:
             f.write(audit.model_dump_json(indent=2))
         console.print(f"[bold green]Verification audit saved to:[/bold green] {out_p}")
+
+
+# =====================================================================
+# Graph CLI Subcommands
+# =====================================================================
+
+_CLI_GRAPH_STORE = Neo4jGraphStore()
+_CLI_MEMORY = GraphRAGMemory(graph_store=_CLI_GRAPH_STORE)
+
+
+@graph_app.command("status")
+def graph_status_cmd():
+    """Display connection status and topology metrics for Neo4j Knowledge Graph."""
+    summary = _CLI_GRAPH_STORE.get_summary()
+
+    status_str = "[bold green]LIVE CLUSTER[/bold green]" if summary["is_live"] else "[yellow]IN-MEMORY STORE[/yellow]"
+    table = Table(title="ARBITER Knowledge Graph Status", border_style="cyan")
+    table.add_column("Property", style="bold yellow")
+    table.add_column("Value", style="bold white")
+
+    table.add_row("Connection Status", status_str)
+    table.add_row("Total Node Entities", str(summary["total_nodes"]))
+    table.add_row("Total Graph Edges", str(summary["total_edges"]))
+    
+    # Detail node counts
+    for label, count in summary["node_counts"].items():
+        table.add_row(f"Node Label: {label}", str(count))
+    for rel, count in summary["edge_counts"].items():
+        table.add_row(f"Relationship: {rel}", str(count))
+
+    console.print(table)
+
+
+@graph_app.command("query")
+def graph_query_cmd(
+    cypher: str = typer.Argument(..., help="Cypher query string to execute."),
+):
+    """Execute a Cypher query on the knowledge graph and render tabular output."""
+    results = _CLI_GRAPH_STORE.execute_cypher(cypher)
+
+    if not results:
+        console.print("[dim]Query returned 0 records.[/dim]")
+        return
+
+    table = Table(title="Cypher Query Execution Results", border_style="green")
+    cols = list(results[0].keys())
+    for col in cols:
+        table.add_column(col, style="bold cyan")
+
+    for row in results:
+        table.add_row(*[str(row.get(col, "")) for col in cols])
+
+    console.print(table)
+    console.print(f"[dim]Total records: {len(results)}[/dim]")
+
+
+@graph_app.command("biased")
+def graph_biased_judges_cmd(
+    limit: int = typer.Option(10, "--limit", "-l", help="Maximum judges to return."),
+):
+    """Analyze and display the most biased evaluators from the knowledge graph."""
+    biased = find_most_biased_judges(_CLI_GRAPH_STORE, limit=limit)
+
+    if not biased:
+        console.print("[dim]No overscoring records detected in graph.[/dim]")
+        return
+
+    table = Table(title="Most Biased Evaluators (Over-Scoring Frequency)", border_style="red")
+    table.add_column("Judge Name", style="bold yellow")
+    table.add_column("Over-Score Count", justify="center")
+    table.add_column("Mean Bias Magnitude", justify="center", style="bold red")
+
+    for row in biased:
+        table.add_row(
+            str(row["judge_name"]),
+            str(row["overscore_count"]),
+            f"+{row['mean_bias']:.2f}",
+        )
+    console.print(table)
+
+
+# =====================================================================
+# Memory CLI Subcommands
+# =====================================================================
+
+@memory_app.command("record")
+def memory_record_cmd(
+    judge: str = typer.Option(..., "--judge", "-j", help="Judge persona name."),
+    prompt: str = typer.Option(..., "--prompt", "-p", help="Prompt text where error occurred."),
+    error_type: str = typer.Option("HALLUCINATION", "--type", "-t", help="Error type (e.g. HALLUCINATION, BIAS)."),
+    description: str = typer.Option(..., "--description", "-d", help="Description of error."),
+    corrective: str = typer.Option(..., "--corrective", "-c", help="Corrective avoidance constraint rule."),
+    domain: str = typer.Option("general", "--domain", help="Prompt domain category."),
+):
+    """Record an evaluator failure into GraphRAG memory and knowledge graph."""
+    fail_id = _CLI_MEMORY.record_failure(
+        judge_name=judge,
+        prompt_text=prompt,
+        error_type=error_type,
+        description=description,
+        corrective_payload=corrective,
+        domain=domain,
+    )
+    console.print(f"[bold green][+] Failure successfully recorded into GraphRAG memory:[/bold green] [bold yellow]{fail_id}[/bold yellow]")
+
+
+@memory_app.command("list")
+def memory_list_cmd(
+    limit: int = typer.Option(20, "--limit", "-l", help="Maximum memories to display."),
+):
+    """List historical failure memories stored in GraphRAG memory."""
+    memories = _CLI_MEMORY.list_memories(limit=limit)
+
+    if not memories:
+        console.print("[dim]No failure memories currently stored in GraphRAG memory.[/dim]")
+        return
+
+    table = Table(title="ARBITER GraphRAG Historical Failure Memories", border_style="yellow")
+    table.add_column("Failure ID", style="bold cyan")
+    table.add_column("Error Type", style="bold red")
+    table.add_column("Description", style="white")
+    table.add_column("Corrective Constraint", style="green")
+
+    for m in memories:
+        table.add_row(
+            m.get("id", ""),
+            m.get("error_type", ""),
+            m.get("description", "")[:60],
+            m.get("corrective_payload", "")[:60],
+        )
+    console.print(table)
+
+
+@memory_app.command("inject")
+def memory_inject_cmd(
+    prompt: str = typer.Argument(..., help="Target prompt to retrieve negative constraints for."),
+    judge: Optional[str] = typer.Option(None, "--judge", "-j", help="Specific judge name filter."),
+    top_k: int = typer.Option(2, "--top-k", "-k", help="Max constraints to inject."),
+):
+    """Preview dynamic negative constraints injected for a given prompt."""
+    injected = _CLI_MEMORY.inject_negative_constraints(
+        prompt_text=prompt,
+        judge_name=judge,
+        base_system_prompt="Base judge persona instructions.",
+        top_k=top_k,
+    )
+    console.print(
+        Panel(
+            injected,
+            title="[bold green]GraphRAG Injected System Prompt Preview[/bold green]",
+            border_style="green",
+        )
+    )
 
 
 @app.command("serve")

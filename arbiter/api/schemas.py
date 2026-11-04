@@ -63,3 +63,29 @@ class ReliabilityAuditResponse(BaseModel):
     trust_score: float
     status: str
 
+
+class CouncilEvaluationRequest(BaseModel):
+    prompt: str
+    response: str
+    reference: Optional[str] = None
+    enable_debate: bool = True
+    max_debate_rounds: int = 3
+    divergence_threshold: float = 10.0
+
+
+class CouncilEvaluationResponse(BaseModel):
+    consensus_score: float
+    consensus_confidence: float
+    passed: bool
+    is_divergent: bool
+    initial_spread: float
+    final_spread: float
+    total_rounds: int
+    converged: bool
+    judge_verdicts: Dict[str, EvaluationResponse]
+    weights_applied: Dict[str, float]
+    critic_summary: Optional[str] = None
+    latency_ms: float
+
+
+

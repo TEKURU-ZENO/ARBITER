@@ -1,7 +1,8 @@
 """Unit and route tests for FastAPI endpoints."""
 
-from arbiter.api.routes import health_check, list_rubrics, judge_single, evaluate_batch, audit_reliability
-from arbiter.api.schemas import SingleJudgeRequest, BatchEvaluationRequest, ReliabilityAuditRequest
+from arbiter.api.routes import health_check, list_rubrics, judge_single, evaluate_batch, audit_reliability, evaluate_council
+from arbiter.api.schemas import SingleJudgeRequest, BatchEvaluationRequest, ReliabilityAuditRequest, CouncilEvaluationRequest
+
 
 
 
@@ -62,5 +63,20 @@ def test_reliability_audit_endpoint():
     assert res.score_variance >= 0.0
     assert 0.0 <= res.ece <= 1.0
     assert res.trust_score > 0.0
+
+
+def test_council_endpoint():
+    req = CouncilEvaluationRequest(
+        prompt="Explain neural networks.",
+        response="Neural networks are computational models inspired by biological neural networks, consisting of interconnected layers of nodes that learn representations from data.",
+        reference="Interconnected layers of artificial neurons learning representations.",
+        enable_debate=True,
+    )
+    res = evaluate_council(req)
+    assert 0.0 <= res.consensus_score <= 100.0
+    assert 0.0 <= res.consensus_confidence <= 1.0
+    assert len(res.judge_verdicts) >= 3
+    assert res.total_rounds >= 1
+
 
 

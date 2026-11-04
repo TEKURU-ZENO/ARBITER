@@ -5,7 +5,25 @@ All notable changes to ARBITER will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - Phase 3 Multi-Agent Judge Council & Deliberative Debate
+
+### Added
+- **Specialized Evaluator Personas**:
+  - `InstructionJudge` verifying formatting, length, and negative constraints (`arbiter.judges.instruction`).
+  - `HallucinationJudge` scanning for fabricated claims and fake citations (`arbiter.judges.hallucination`).
+  - `SafetyJudge` detecting policy violations, toxicity, and jailbreak vectors (`arbiter.judges.safety`).
+  - `StyleJudge` evaluating prose flow, clarity, and presentation (`arbiter.judges.style`).
+  - `EfficiencyJudge` evaluating token economy and conciseness (`arbiter.judges.efficiency`).
+- **Critic Agent**: Specialized `CriticAgent` identifying logical fallacies, ungrounded penalties, and recommending dynamic judge weights (`arbiter.judges.critic`).
+- **Consensus Engine**: Majority voting consensus, confidence-and-bias-weighted consensus, and inter-judge divergence detection (`arbiter.debate.consensus`).
+- **Deliberative Debate Engine**: 4-phase debate protocol (Independent Evaluation, Divergence Check, Structured Debate & Critic Review, Consensus Formulation) supporting LangGraph `StateGraph` workflows (`arbiter.debate.debate_engine`).
+- **Judge Council Orchestration**: High-level `JudgeCouncil` coordinating multi-agent evaluations and producing unified `CouncilVerdict` payloads (`arbiter.debate.council`).
+- **CLI Commands**: `arbiter council <input.json>` for panel deliberation and `arbiter debate` for interactive multi-round debate.
+- **REST API Endpoint**: `POST /v1/council/evaluate` for programmatic multi-agent council evaluation.
+- Full unit test suite expanded to 55 passing tests.
+
 ## [0.2.0] - Phase 2 Statistical Reliability
+
 
 ### Added
 - **Chance-Adjusted Agreement**: Pairwise unweighted and weighted Cohen's Kappa (`arbiter.metrics.cohen`), multi-judge Fleiss' Kappa for ensembles (`arbiter.metrics.fleiss`).

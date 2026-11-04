@@ -90,3 +90,38 @@ def test_cli_compare(tmp_path):
     assert "Comparative Audit" in result.stdout
     assert "Kendall" in result.stdout
 
+
+def test_cli_council():
+    result = runner.invoke(
+        app,
+        [
+            "council",
+            "--prompt",
+            "What is gravity?",
+            "--response",
+            "Gravity is a fundamental interaction which causes mutual attraction between all things with mass.",
+        ],
+    )
+    assert result.exit_code == 0
+    assert "Council of Judges" in result.stdout
+    assert "Unified Consensus Score" in result.stdout
+
+
+def test_cli_debate():
+    result = runner.invoke(
+        app,
+        [
+            "debate",
+            "--prompt",
+            "What is photosynthesis?",
+            "--response",
+            "Photosynthesis converts sunlight into chemical energy.",
+            "--rounds",
+            "2",
+        ],
+    )
+    assert result.exit_code == 0
+    assert "multi-agent deliberative debate" in result.stdout
+    assert "Final Weighted Consensus" in result.stdout
+
+

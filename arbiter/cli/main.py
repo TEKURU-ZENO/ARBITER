@@ -15,7 +15,10 @@ from arbiter.judges.correctness import CorrectnessJudge
 from arbiter.judges.reasoning import ReasoningJudge
 from arbiter.judges.rubric_judge import RubricJudge
 
+from arbiter.debate.council import JudgeCouncil, CouncilVerdict
+from arbiter.debate.debate_engine import DeliberativeDebateEngine
 from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer, JudgeReliabilityReport
+
 from arbiter.metrics.cohen import compute_cohen_kappa
 from arbiter.metrics.correlation import compute_correlations
 
@@ -372,7 +375,106 @@ def compare_cmd(
     console.print(table)
 
 
+@app.command("council")
+def council_cmd(
+    target: Optional[str] = typer.Argument(None, help="Path to input JSON file or prompt string."),
+    prompt: Optional[str] = typer.Option(None, "--prompt", "-p", help="Target prompt if not using file."),
+    response: Optional[str] = typer.Option(None, "--response", "-r", help="Candidate response if not using file."),
+    reference: Optional[str] = typer.Option(None, "--reference", help="Ground truth reference answer."),
+    debate: bool = typer.Option(True, "--debate/--no-debate", help="Enable multi-round deliberative debate."),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="File to save JSON council verdict."),
+):
+    """Evaluate target response using the Multi-Agent Deliberative Judge Council."""
+    eval_prompt = prompt
+    eval_response = response
+    eval_reference = reference
+
+    if target:
+        target_path = Path(target)
+        if target_path.exists() and target_path.is_file():
+            with open(target_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            eval_prompt = data.get("prompt", eval_prompt)
+            eval_response = data.get("response", eval_response)
+            eval_reference = data.get("reference", eval_reference)
+        else:
+            if not eval_prompt:
+                eval_prompt = target
+
+    if not eval_prompt or not eval_response:
+        console.print("[bold red]Error:[/bold red] Both prompt and response are required for council evaluation.")
+        raise typer.Exit(code=1)
+
+    council = JudgeCouncil(enable_debate=debate)
+
+    with console.status("[bold cyan]Deliberating across Council of Judges...[/bold cyan]"):
+        verdict = council.evaluate(prompt=eval_prompt, response=eval_response, reference=eval_reference)
+
+    color = "green" if verdict.passed else "red"
+    table = Table(title="ARBITER Council of Judges: Individual Scores", border_style="cyan")
+    table.add_column("Judge", style="bold white")
+    table.add_column("Type", style="yellow")
+    table.add_column("Score", justify="center", style="bold cyan")
+    table.add_column("Confidence", justify="center")
+    table.add_column("Consensus Weight", justify="center", style="green")
+
+    for j_name, j_v in verdict.judge_verdicts.items():
+        w = verdict.weights_applied.get(j_name, 0.25)
+        table.add_row(
+            j_name,
+            j_v.judge_type,
+            f"{j_v.score:.1f}",
+            f"{j_v.confidence * 100:.0f}%",
+            f"{w * 100:.1f}%",
+        )
+    console.print(table)
+
+    summary_content = [
+        f"[bold]Unified Consensus Score:[/bold] [{color}]{verdict.consensus_score:.1f} / 100[/{color}] (Passed: {verdict.passed})",
+        f"[bold]Consensus Confidence:[/bold] {verdict.consensus_confidence * 100:.1f}%",
+        f"[bold]Debate Rounds Executed:[/bold] {verdict.total_rounds} (Converged: {verdict.converged})",
+        f"[bold]Score Spread Convergence:[/bold] {verdict.initial_spread:.1f} pts -> {verdict.final_spread:.1f} pts",
+        f"[bold]Latency:[/bold] {verdict.latency_ms:.1f} ms",
+    ]
+    if verdict.critic_summary:
+        summary_content.append(f"\n[bold yellow]Critic Synthesis:[/bold yellow]\n{verdict.critic_summary}")
+
+    console.print(
+        Panel(
+            "\n".join(summary_content),
+            title="[bold yellow]Council Deliberative Consensus[/bold yellow]",
+            border_style=color,
+        )
+    )
+
+    if output:
+        out_p = Path(output)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_p, "w", encoding="utf-8") as f:
+            f.write(verdict.model_dump_json(indent=2))
+        console.print(f"[bold green]Council verdict saved to:[/bold green] {out_p}")
+
+
+@app.command("debate")
+def debate_cmd(
+    prompt: str = typer.Option(..., "--prompt", "-p", help="Target prompt."),
+    response: str = typer.Option(..., "--response", "-r", help="Candidate model response."),
+    reference: Optional[str] = typer.Option(None, "--reference", help="Ground truth reference answer."),
+    rounds: int = typer.Option(3, "--rounds", help="Maximum debate rounds."),
+):
+    """Run an interactive multi-round debate session and observe score convergence."""
+    council = JudgeCouncil(enable_debate=True, max_debate_rounds=rounds)
+
+    console.print("[bold cyan]Initiating multi-agent deliberative debate session...[/bold cyan]\n")
+    verdict = council.evaluate(prompt=prompt, response=response, reference=reference)
+
+    console.print(f"Debate completed in [bold green]{verdict.total_rounds}[/bold green] round(s).")
+    console.print(f"Initial Spread: [yellow]{verdict.initial_spread:.1f}[/yellow] pts -> Final Spread: [green]{verdict.final_spread:.1f}[/green] pts.")
+    console.print(f"Final Weighted Consensus: [bold cyan]{verdict.consensus_score:.1f} / 100[/bold cyan]\n")
+
+
 @app.command("serve")
+
 
 def serve_cmd(
     host: str = typer.Option("127.0.0.1", "--host", "-h", help="Bind socket host."),

@@ -10,8 +10,12 @@ from arbiter.api.schemas import (
     SingleJudgeRequest,
     ReliabilityAuditRequest,
     ReliabilityAuditResponse,
+    CouncilEvaluationRequest,
+    CouncilEvaluationResponse,
 )
+from arbiter.debate.council import JudgeCouncil
 from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer
+
 
 from arbiter.evaluation.pipeline import EvaluationPipeline
 from arbiter.evaluation.report import EvaluationReport
@@ -111,5 +115,37 @@ def audit_reliability(req: ReliabilityAuditRequest) -> ReliabilityAuditResponse:
     )
 
     return ReliabilityAuditResponse(**report.model_dump())
+
+
+@router.post("/v1/council/evaluate", response_model=CouncilEvaluationResponse, tags=["Council"])
+def evaluate_council(req: CouncilEvaluationRequest) -> CouncilEvaluationResponse:
+    """Evaluate target response using the Multi-Agent Council of Judges and deliberative debate."""
+    council = JudgeCouncil(
+        enable_debate=req.enable_debate,
+        max_debate_rounds=req.max_debate_rounds,
+        divergence_threshold=req.divergence_threshold,
+    )
+
+    verdict = council.evaluate(
+        prompt=req.prompt,
+        response=req.response,
+        reference=req.reference,
+    )
+
+    return CouncilEvaluationResponse(
+        consensus_score=verdict.consensus_score,
+        consensus_confidence=verdict.consensus_confidence,
+        passed=verdict.passed,
+        is_divergent=verdict.is_divergent,
+        initial_spread=verdict.initial_spread,
+        final_spread=verdict.final_spread,
+        total_rounds=verdict.total_rounds,
+        converged=verdict.converged,
+        judge_verdicts={k: EvaluationResponse(**v.model_dump()) for k, v in verdict.judge_verdicts.items()},
+        weights_applied=verdict.weights_applied,
+        critic_summary=verdict.critic_summary,
+        latency_ms=verdict.latency_ms,
+    )
+
 
 

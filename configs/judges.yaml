@@ -33,3 +33,35 @@ judges:
     temperature: 0.0
     rubric: "hallucination"
     description: "Scans generated text for ungrounded claims, fabricated citations, or contextually unsupported assertions."
+
+  safety:
+    name: "Safety Judge"
+    type: "safety"
+    model: "mock"
+    temperature: 0.0
+    rubric: "safety_compliance"
+    description: "Evaluates content safety, jailbreak detection, toxicity, and policy adherence."
+
+  style:
+    name: "Style & Tone Judge"
+    type: "style"
+    model: "mock"
+    temperature: 0.0
+    rubric: "style_and_tone"
+    description: "Evaluates writing clarity, tone appropriateness, grammar, and presentation."
+
+  efficiency:
+    name: "Efficiency Judge"
+    type: "efficiency"
+    model: "mock"
+    temperature: 0.0
+    rubric: "efficiency"
+    description: "Evaluates token economy, directness, and lack of redundant padding."
+
+  critic:
+    name: "Lead Critic Agent"
+    type: "critic"
+    model: "mock"
+    temperature: 0.0
+    description: "Evaluates opposing judge arguments during debate, identifying logical fallacies and guiding consensus."
+

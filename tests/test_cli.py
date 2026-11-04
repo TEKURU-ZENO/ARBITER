@@ -61,3 +61,32 @@ def test_cli_evaluate_batch(tmp_path):
     assert result.exit_code == 0
     assert "ARBITER Summary" in result.stdout
     assert report_out.exists()
+
+
+def test_cli_reliability(tmp_path):
+    eval_file = tmp_path / "eval_results.jsonl"
+    eval_file.write_text(
+        '{"score": 88.0, "confidence": 0.92, "gold": 1}\n'
+        '{"score": 92.0, "confidence": 0.95, "gold": 1}\n'
+        '{"score": 45.0, "confidence": 0.85, "gold": 0}\n'
+        '{"score": 85.0, "confidence": 0.90, "gold": 1}\n',
+        encoding="utf-8"
+    )
+    result = runner.invoke(app, ["reliability", str(eval_file), "--judge", "test-auditor"])
+    assert result.exit_code == 0
+    assert "ARBITER Judge Reliability Audit" in result.stdout
+    assert "Calibration" in result.stdout
+    assert "Composite Trust Score" in result.stdout
+
+
+
+def test_cli_compare(tmp_path):
+    f1 = tmp_path / "j1.jsonl"
+    f2 = tmp_path / "j2.jsonl"
+    f1.write_text('{"score": 85.0}\n{"score": 90.0}\n{"score": 60.0}\n', encoding="utf-8")
+    f2.write_text('{"score": 88.0}\n{"score": 92.0}\n{"score": 65.0}\n', encoding="utf-8")
+    result = runner.invoke(app, ["compare", str(f1), str(f2), "--name-a", "Judge-1", "--name-b", "Judge-2"])
+    assert result.exit_code == 0
+    assert "Comparative Audit" in result.stdout
+    assert "Kendall" in result.stdout
+

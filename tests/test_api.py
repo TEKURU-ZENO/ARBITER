@@ -1,7 +1,8 @@
 """Unit and route tests for FastAPI endpoints."""
 
-from arbiter.api.routes import health_check, list_rubrics, judge_single, evaluate_batch
-from arbiter.api.schemas import SingleJudgeRequest, BatchEvaluationRequest
+from arbiter.api.routes import health_check, list_rubrics, judge_single, evaluate_batch, audit_reliability
+from arbiter.api.schemas import SingleJudgeRequest, BatchEvaluationRequest, ReliabilityAuditRequest
+
 
 
 def test_health_endpoint():
@@ -46,4 +47,20 @@ def test_batch_evaluate_endpoint():
     res = evaluate_batch(req)
     assert res["total_evaluations"] == 1
     assert res["mean_score"] > 0
+
+
+def test_reliability_audit_endpoint():
+    req = ReliabilityAuditRequest(
+        judge_name="gpt-4o-audited",
+        scores=[85.0, 90.0, 88.0, 92.0, 60.0],
+        confidences=[0.90, 0.95, 0.88, 0.92, 0.80],
+        ground_truth_labels=[1, 1, 1, 1, 0],
+    )
+    res = audit_reliability(req)
+    assert res.judge_name == "gpt-4o-audited"
+    assert res.sample_size == 5
+    assert res.score_variance >= 0.0
+    assert 0.0 <= res.ece <= 1.0
+    assert res.trust_score > 0.0
+
 

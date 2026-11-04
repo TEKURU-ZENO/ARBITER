@@ -39,3 +39,27 @@ class EvaluationResponse(BaseModel):
     latency_ms: float
     tokens_used: int
     created_at: str
+
+
+class ReliabilityAuditRequest(BaseModel):
+    judge_name: str = "custom-judge"
+    scores: List[float]
+    confidences: List[float]
+    ground_truth_labels: Optional[List[int]] = None
+    pass_threshold: float = 70.0
+
+
+class ReliabilityAuditResponse(BaseModel):
+    judge_name: str
+    sample_size: int
+    mean_score: float
+    score_variance: float
+    cohen_kappa: float
+    agreement_rate: float
+    ece: float
+    bootstrap_ci: List[float]
+    bayesian_credible_interval: List[float]
+    calibrated_adjusted_score: float
+    trust_score: float
+    status: str
+

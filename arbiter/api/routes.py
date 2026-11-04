@@ -8,7 +8,11 @@ from arbiter.api.schemas import (
     EvaluationResponse,
     HealthResponse,
     SingleJudgeRequest,
+    ReliabilityAuditRequest,
+    ReliabilityAuditResponse,
 )
+from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer
+
 from arbiter.evaluation.pipeline import EvaluationPipeline
 from arbiter.evaluation.report import EvaluationReport
 from arbiter.evaluation.rubric import Rubric, RubricLoader
@@ -82,4 +86,30 @@ def evaluate_batch(req: BatchEvaluationRequest) -> Dict[str, Any]:
     )
 
     return report.model_dump()
+
+
+@router.post("/v1/reliability", response_model=ReliabilityAuditResponse, tags=["Reliability"])
+def audit_reliability(req: ReliabilityAuditRequest) -> ReliabilityAuditResponse:
+    """Run statistical reliability audit on judge scores and confidences."""
+    if len(req.scores) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Scores array cannot be empty.",
+        )
+    if len(req.scores) != len(req.confidences):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Scores count ({len(req.scores)}) must match confidences count ({len(req.confidences)}).",
+        )
+
+    report = JudgeReliabilityAnalyzer.analyze(
+        judge_name=req.judge_name,
+        predicted_scores=req.scores,
+        predicted_confidences=req.confidences,
+        ground_truth_labels=req.ground_truth_labels,
+        pass_threshold=req.pass_threshold,
+    )
+
+    return ReliabilityAuditResponse(**report.model_dump())
+
 

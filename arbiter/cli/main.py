@@ -15,7 +15,12 @@ from arbiter.judges.correctness import CorrectnessJudge
 from arbiter.judges.reasoning import ReasoningJudge
 from arbiter.judges.rubric_judge import RubricJudge
 
+from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer, JudgeReliabilityReport
+from arbiter.metrics.cohen import compute_cohen_kappa
+from arbiter.metrics.correlation import compute_correlations
+
 app = typer.Typer(
+
     name="arbiter",
     help="ARBITER: Next-Generation Trust Infrastructure for LLM Evaluation.",
     add_completion=False,
@@ -230,7 +235,145 @@ def evaluate_cmd(
             console.print(f"[bold green]JSON report saved:[/bold green] {out_p}")
 
 
+@app.command("reliability")
+def reliability_cmd(
+    input_file: str = typer.Argument(..., help="Path to evaluation results JSON or JSONL file."),
+    judge_name: str = typer.Option("default-judge", "--judge", "-j", help="Judge name to audit."),
+    pass_threshold: float = typer.Option(70.0, "--pass-threshold", help="Passing score threshold."),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="File to save JSON reliability report."),
+):
+    """Generate statistical reliability audit: Agreement, Variance, ECE, Confidence, and Trust Score."""
+    in_path = Path(input_file)
+    if not in_path.exists():
+        console.print(f"[bold red]File not found:[/bold red] {input_file}")
+        raise typer.Exit(code=1)
+
+    scores = []
+    confidences = []
+    gold_labels = []
+
+    try:
+        with open(in_path, "r", encoding="utf-8") as f:
+            if in_path.suffix.lower() == ".jsonl":
+                for line in f:
+                    line = line.strip()
+                    if line:
+                        d = json.loads(line)
+                        scores.append(float(d.get("score", 75.0)))
+                        confidences.append(float(d.get("confidence", 0.90)))
+                        if "gold" in d or "ground_truth" in d:
+                            gold_labels.append(1 if d.get("gold", d.get("ground_truth")) else 0)
+            else:
+                data = json.load(f)
+                items = data.get("verdicts", data) if isinstance(data, dict) else data
+                for it in items:
+                    scores.append(float(it.get("score", 75.0)))
+                    confidences.append(float(it.get("confidence", 0.90)))
+                    if "gold" in it or "ground_truth" in it:
+                        gold_labels.append(1 if it.get("gold", it.get("ground_truth")) else 0)
+    except Exception as e:
+        console.print(f"[bold red]Failed to load results file:[/bold red] {e}")
+        raise typer.Exit(code=1)
+
+    if not scores:
+        console.print("[bold red]No valid score instances found in input.[/bold red]")
+        raise typer.Exit(code=1)
+
+    report = JudgeReliabilityAnalyzer.analyze(
+        judge_name=judge_name,
+        predicted_scores=scores,
+        predicted_confidences=confidences,
+        ground_truth_labels=gold_labels if gold_labels else None,
+        pass_threshold=pass_threshold,
+    )
+
+    # Output formatted Rich Reliability Report
+    tier_color = "green" if report.trust_score >= 90 else ("yellow" if report.trust_score >= 80 else "red")
+    table = Table(title=f"ARBITER Judge Reliability Audit: {report.judge_name}", border_style="cyan")
+    table.add_column("Reliability Dimension", style="bold white")
+    table.add_column("Empirical Metric", style="bold cyan", justify="center")
+    table.add_column("Target / Ideal Benchmark", style="dim", justify="center")
+
+    table.add_row("Sample Size", str(report.sample_size), "N >= 30")
+    table.add_row("Chance-Adjusted Agreement (Kappa)", f"{report.cohen_kappa * 100:.1f}%", "> 85.0%")
+    table.add_row("Observed Agreement", f"{report.agreement_rate:.1f}%", "> 90.0%")
+    table.add_row("Score Variance", f"{report.score_variance:.2f}", "< 5.0")
+    table.add_row("Expected Calibration Error (ECE)", f"{report.ece:.4f}", "< 0.05")
+    table.add_row("Maximum Calibration Error (MCE)", f"{report.mce:.4f}", "< 0.15")
+    table.add_row("Bootstrap 95% CI", f"[{report.bootstrap_ci[0]:.1f}, {report.bootstrap_ci[1]:.1f}]", "Narrow Spread")
+    table.add_row("Bayesian Credible Interval", f"[{report.bayesian_credible_interval[0]:.1f}, {report.bayesian_credible_interval[1]:.1f}]", "Narrow Spread")
+    table.add_row("Calibrated Bias-Adjusted Score", f"{report.calibrated_adjusted_score:.1f}%", "Unbiased estimate")
+    table.add_row("False Positive Rate (FPR)", f"{report.false_positive_rate * 100:.1f}%", "< 10.0%")
+    table.add_row("False Negative Rate (FNR)", f"{report.false_negative_rate * 100:.1f}%", "< 10.0%")
+    table.add_row(
+        "Composite Trust Score",
+        f"[{tier_color}]{report.trust_score:.1f} / 100 ({report.status})[/{tier_color}]",
+        "Production >= 95",
+    )
+
+    console.print(table)
+
+    if output:
+        out_p = Path(output)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_p, "w", encoding="utf-8") as f:
+            f.write(report.model_dump_json(indent=2))
+        console.print(f"[bold green]Reliability audit saved to:[/bold green] {out_p}")
+
+
+@app.command("compare")
+def compare_cmd(
+    file_a: str = typer.Argument(..., help="Path to first evaluator results JSON/JSONL."),
+    file_b: str = typer.Argument(..., help="Path to second evaluator results JSON/JSONL."),
+    name_a: str = typer.Option("Judge A", "--name-a", help="Name of first evaluator."),
+    name_b: str = typer.Option("Judge B", "--name-b", help="Name of second evaluator."),
+):
+    """Statistically compare two evaluators on rank correlation and agreement."""
+    def _read_scores(path_str):
+        p = Path(path_str)
+        sc = []
+        with open(p, "r", encoding="utf-8") as f:
+            if p.suffix.lower() == ".jsonl":
+                for line in f:
+                    if line.strip():
+                        sc.append(float(json.loads(line).get("score", 70.0)))
+            else:
+                data = json.load(f)
+                items = data.get("verdicts", data) if isinstance(data, dict) else data
+                for it in items:
+                    sc.append(float(it.get("score", 70.0)))
+        return sc
+
+    scores_a = _read_scores(file_a)
+    scores_b = _read_scores(file_b)
+
+    min_len = min(len(scores_a), len(scores_b))
+    if min_len < 2:
+        console.print("[bold red]Both files must have at least 2 comparable evaluation instances.[/bold red]")
+        raise typer.Exit(code=1)
+
+    sa = scores_a[:min_len]
+    sb = scores_b[:min_len]
+
+    corrs = compute_correlations(sa, sb)
+    kappa = compute_cohen_kappa([1 if s >= 70 else 0 for s in sa], [1 if s >= 70 else 0 for s in sb])
+
+    table = Table(title=f"ARBITER Comparative Audit: {name_a} vs {name_b}", border_style="yellow")
+    table.add_column("Correlation / Agreement Metric", style="bold white")
+    table.add_column("Value", style="bold cyan", justify="center")
+    table.add_column("Interpretation", style="dim")
+
+    table.add_row("Pairwise Cohen's Kappa", f"{kappa * 100:.1f}%", "Chance-adjusted categorical agreement")
+    table.add_row("Kendall's Tau (Rank)", f"{corrs.kendall_tau:.4f}", f"p-value: {corrs.kendall_p_value:.4f}")
+    table.add_row("Spearman's Rho (Rank)", f"{corrs.spearman_rho:.4f}", f"p-value: {corrs.spearman_p_value:.4f}")
+    table.add_row("Pearson's r (Linear)", f"{corrs.pearson_r:.4f}", f"p-value: {corrs.pearson_p_value:.4f}")
+    table.add_row("Concordant Pairs Ratio", f"{corrs.concordant_pairs_ratio * 100:.1f}%", "Proportion of consistent rank pairs")
+
+    console.print(table)
+
+
 @app.command("serve")
+
 def serve_cmd(
     host: str = typer.Option("127.0.0.1", "--host", "-h", help="Bind socket host."),
     port: int = typer.Option(8000, "--port", "-p", help="Bind socket port."),

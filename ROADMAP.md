@@ -5,9 +5,10 @@
 | Milestone | Phase | Scope | Status |
 | :--- | :--- | :--- | :--- |
 | **v0.0.1** | Phase 0 | Research, System Design, Database Schemas, API Specs | **Completed** ✅ |
-| **v0.1.0** | Phase 1 | Core Evaluation Engine, FastAPI, CLI, Rubrics, Reports | **In Progress** 🚀 |
-| **v0.2.0** | Phase 2 | Statistical Reliability (Kappa, ECE, Bayesian intervals) | Scheduled |
-| **v0.3.0** | Phase 3 | Multi-Agent Deliberative Judge Council & LangGraph Debate | Scheduled |
+| **v0.1.0** | Phase 1 | Core Evaluation Engine, FastAPI, CLI, Rubrics, Reports | **Completed** ✅ |
+| **v0.2.0** | Phase 2 | Statistical Reliability (Kappa, ECE, Bayesian intervals) | **Completed** ✅ |
+| **v0.3.0** | Phase 3 | Multi-Agent Deliberative Judge Council & LangGraph Debate | **Next Up** 🚀 |
+
 | **v0.4.0** | Phase 4 | Grounded Evidence Verification & NLI Cross-Encoder | Scheduled |
 | **v0.5.0** | Phase 5 | Neo4j Trust Knowledge Graph & GraphRAG Memory | Scheduled |
 | **v0.6.0** | Phase 6 | Multi-Dimensional Longitudinal Drift Observatory | Scheduled |

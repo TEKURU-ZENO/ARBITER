@@ -41,6 +41,7 @@ postgres_data/
 
 # Reports & outputs
 *.html
+!dashboard/*.html
 *.json_out
 output/
 reports/

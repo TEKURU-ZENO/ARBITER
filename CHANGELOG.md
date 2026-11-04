@@ -5,6 +5,30 @@ All notable changes to ARBITER will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - Phase 6 Longitudinal Drift Observatory & Automated Alerting
+
+### Added
+- **Population Stability Index (PSI) Engine**:
+  - Longitudinal distribution shift calculation using adaptive quantile binning with epsilon zero-smoothing (`arbiter.drift.psi`).
+  - Granular bin contribution tracking and severity categorization (`LOW` < 0.10, `WARNING` 0.10-0.25, `CRITICAL` >= 0.25).
+- **Two-Sample Kolmogorov-Smirnov Test & Wasserstein Distance**:
+  - Continuous cumulative distribution function comparison with asymptotic $p$-value computation and alpha-significance testing (`arbiter.drift.ks`).
+  - Wasserstein Distance (Earth Mover's Distance) and Cohen's $d$ effect size metrics.
+- **Drift Observatory & Time-Series Alerting**:
+  - `DriftObservatory`: Windowed stream tracking across rolling historical evaluation snapshots (`arbiter.drift.detector`).
+  - Unified composite drift analysis combining PSI and KS test statistics.
+  - Action directives and automated alerting (`Production`, `Review`, `Quarantine`).
+- **REST API Endpoints**:
+  - `POST /v1/drift/detect`: Calculate PSI, KS test, and Wasserstein metrics between baseline and current distributions.
+  - `GET /v1/drift/events`: Retrieve historical longitudinal drift alert records.
+  - `POST /v1/drift/events`: Ingest and record drift events.
+  - `GET /v1/drift/summary`: Aggregated operational drift telemetry summary.
+- **CLI Commands**:
+  - `arbiter drift detect`: Compare baseline and current score distributions from CLI flags or JSON files.
+  - `arbiter drift events`: Tabular list of recorded drift alerts.
+  - `arbiter drift summary`: Display drift tracking telemetry.
+- Full test suite expanded to 109 passing tests.
+
 ## [0.5.0] - Phase 5 Trust Knowledge Graph & GraphRAG Memory
 
 ### Added

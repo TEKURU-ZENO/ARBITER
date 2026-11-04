@@ -13,6 +13,10 @@ from arbiter.api.routes import (
     get_judge_trust_endpoint,
     record_failure_endpoint,
     get_memory_constraints_endpoint,
+    detect_drift_endpoint,
+    list_drift_events_endpoint,
+    record_drift_event_endpoint,
+    drift_summary_endpoint,
 )
 from arbiter.api.schemas import (
     SingleJudgeRequest,
@@ -23,6 +27,8 @@ from arbiter.api.schemas import (
     GraphQueryRequest,
     RecordFailureRequest,
     MemoryConstraintRequest,
+    DriftDetectionRequest,
+    LogDriftEventRequest,
 )
 
 
@@ -158,6 +164,46 @@ def test_memory_endpoints():
     assert len(const_res.matched_failures) >= 1
     assert "HISTORICAL FAILURE MODES" in const_res.augmented_prompt
     assert "partition or pivot logic" in const_res.augmented_prompt
+
+
+def test_drift_endpoints():
+    # 1. Detect drift endpoint
+    req = DriftDetectionRequest(
+        baseline_scores=[85.0, 88.0, 86.0, 87.0, 90.0, 85.0, 89.0, 88.0],
+        current_scores=[60.0, 62.0, 58.0, 65.0, 63.0, 59.0, 61.0, 60.0],
+        judge_name="safety",
+        target_model="test-model",
+    )
+    res = detect_drift_endpoint(req)
+    assert res.judge_name == "safety"
+    assert res.psi_score > 0.0
+    assert res.is_drift_detected
+    assert res.overall_severity == "CRITICAL"
+    assert res.mean_shift < -20.0
+
+    # 2. Record drift event
+    log_req = LogDriftEventRequest(
+        judge_name="safety",
+        target_model="test-model",
+        psi_score=0.45,
+        ks_statistic=0.88,
+        ks_p_value=0.00001,
+        wasserstein_dist=25.0,
+        mean_shift=-25.0,
+        severity="CRITICAL",
+        message="Manual test drift event",
+    )
+    log_res = record_drift_event_endpoint(log_req)
+    assert log_res["status"] == "RECORDED"
+
+    # 3. List events
+    events = list_drift_events_endpoint(judge="safety")
+    assert len(events) >= 1
+
+    # 4. Summary endpoint
+    summary = drift_summary_endpoint()
+    assert summary.total_drift_events >= 1
+
 
 
 

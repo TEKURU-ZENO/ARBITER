@@ -154,6 +154,49 @@ class MemoryConstraintResponse(BaseModel):
     matched_failures: List[Dict[str, Any]]
 
 
+class DriftDetectionRequest(BaseModel):
+    baseline_scores: List[float]
+    current_scores: List[float]
+    judge_name: str = "evaluator"
+    target_model: str = "target_model"
+
+
+class DriftDetectionResponse(BaseModel):
+    judge_name: str
+    target_model: str
+    psi_score: float
+    ks_statistic: float
+    ks_p_value: float
+    wasserstein_distance: float
+    mean_shift: float
+    cohen_d: float
+    is_drift_detected: bool
+    overall_severity: str
+    composite_summary: str
+    recommended_action: str
+
+
+class LogDriftEventRequest(BaseModel):
+    judge_name: str
+    target_model: str
+    psi_score: float
+    ks_statistic: float
+    ks_p_value: float
+    wasserstein_dist: float
+    mean_shift: float
+    severity: str
+    message: str
+
+
+class DriftSummaryResponse(BaseModel):
+    total_evaluations_recorded: int
+    total_drift_events: int
+    unique_judges_monitored: int
+    unique_models_monitored: int
+    severity_counts: Dict[str, int]
+
+
+
 
 
 

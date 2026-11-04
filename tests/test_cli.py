@@ -193,5 +193,39 @@ def test_cli_memory_record_and_inject():
     assert "Validate linear arithmetic" in inject_result.stdout
 
 
+def test_cli_drift_detect():
+    result = runner.invoke(
+        app,
+        [
+            "drift",
+            "detect",
+            "--baseline",
+            "85.0,88.0,87.0,89.0,86.0",
+            "--current",
+            "60.0,62.0,65.0,58.0,59.0",
+            "--judge",
+            "safety",
+            "--model",
+            "llama-3",
+        ],
+    )
+    assert result.exit_code == 0
+    assert "Longitudinal Drift Audit" in result.stdout
+    assert "Population Stability Index" in result.stdout
+    assert "Kolmogorov-Smirnov" in result.stdout
+
+
+def test_cli_drift_events():
+    result = runner.invoke(app, ["drift", "events"])
+    assert result.exit_code == 0
+
+
+def test_cli_drift_summary():
+    result = runner.invoke(app, ["drift", "summary"])
+    assert result.exit_code == 0
+    assert "Drift Observatory Operational Telemetry" in result.stdout
+
+
+
 
 

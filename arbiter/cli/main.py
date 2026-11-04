@@ -32,6 +32,7 @@ from arbiter.graph.queries import (
     get_judge_trust_fingerprint,
 )
 from arbiter.memory.graphrag import GraphRAGMemory
+from arbiter.drift.detector import DriftObservatory, DriftEvent
 
 app = typer.Typer(
     name="arbiter",
@@ -40,8 +41,12 @@ app = typer.Typer(
 )
 graph_app = typer.Typer(help="Neo4j Knowledge Graph topology and query operations.")
 memory_app = typer.Typer(help="GraphRAG memory and negative constraint injection.")
+drift_app = typer.Typer(help="Longitudinal Drift Observatory and alerting operations.")
 app.add_typer(graph_app, name="graph")
 app.add_typer(memory_app, name="memory")
+app.add_typer(drift_app, name="drift")
+
+_CLI_DRIFT_OBSERVATORY = DriftObservatory()
 
 console = Console()
 
@@ -731,6 +736,159 @@ def memory_inject_cmd(
             border_style="green",
         )
     )
+
+
+# =====================================================================
+# Drift Observatory CLI Subcommands
+# =====================================================================
+
+@drift_app.command("detect")
+def drift_detect_cmd(
+    baseline: Optional[str] = typer.Option(None, "--baseline", "-b", help="Comma-separated baseline scores or JSON file path."),
+    current: Optional[str] = typer.Option(None, "--current", "-c", help="Comma-separated current scores or JSON file path."),
+    judge: str = typer.Option("evaluator", "--judge", "-j", help="Judge persona under monitoring."),
+    model: str = typer.Option("target_model", "--model", "-m", help="Target model evaluated."),
+):
+    """Detect longitudinal score distribution drift via PSI and Kolmogorov-Smirnov test."""
+    if not baseline or not current:
+        console.print("[bold red]Error:[/bold red] Both --baseline and --current score distributions are required.")
+        raise typer.Exit(code=1)
+
+    def _parse_scores(val: str) -> list[float]:
+        p = Path(val)
+        if p.exists() and p.is_file():
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                return [float(x) for x in data]
+            elif isinstance(data, dict) and "scores" in data:
+                return [float(x) for x in data["scores"]]
+        # Comma-separated
+        return [float(x.strip()) for x in val.split(",") if x.strip()]
+
+    try:
+        b_scores = _parse_scores(baseline)
+        c_scores = _parse_scores(current)
+    except Exception as e:
+        console.print(f"[bold red]Error parsing score inputs:[/bold red] {e}")
+        raise typer.Exit(code=1)
+
+    analysis = _CLI_DRIFT_OBSERVATORY.compare_distributions(
+        baseline_scores=b_scores,
+        current_scores=c_scores,
+        judge_name=judge,
+        target_model=model,
+    )
+
+    sev_color = "red" if analysis.overall_severity == "CRITICAL" else ("yellow" if analysis.overall_severity == "WARNING" else "green")
+
+    table = Table(title=f"Longitudinal Drift Audit: {judge} -> {model}", border_style=sev_color)
+    table.add_column("Metric", style="bold yellow")
+    table.add_column("Value", style="bold white")
+    table.add_column("Interpretation", style="dim")
+
+    table.add_row(
+        "Overall Drift Severity",
+        f"[{sev_color}]{analysis.overall_severity}[/{sev_color}]",
+        "Threshold: LOW (<0.10), WARNING (0.10-0.25), CRITICAL (>=0.25)",
+    )
+    table.add_row(
+        "Population Stability Index (PSI)",
+        f"{analysis.psi.psi_score:.4f}",
+        analysis.psi.interpretation,
+    )
+    table.add_row(
+        "Kolmogorov-Smirnov Statistic (D)",
+        f"{analysis.ks.statistic:.4f}",
+        f"p-value = {analysis.ks.p_value:.4e} (alpha={analysis.ks.alpha})",
+    )
+    table.add_row(
+        "Wasserstein Distance",
+        f"{analysis.ks.wasserstein_distance:.2f} pts",
+        "Earth Mover's work metric between CDFs",
+    )
+    table.add_row(
+        "Mean Score Shift",
+        f"{analysis.ks.mean_shift:+.2f} pts",
+        f"Cohen's d effect size = {analysis.ks.cohen_d:.3f}",
+    )
+    table.add_row(
+        "Baseline Mean +/- Std",
+        f"{analysis.ks.baseline_mean:.1f} +/- {analysis.ks.baseline_std:.1f}",
+        f"N = {analysis.psi.baseline_size} samples",
+    )
+    table.add_row(
+        "Current Mean +/- Std",
+        f"{analysis.ks.target_mean:.1f} +/- {analysis.ks.target_std:.1f}",
+        f"N = {analysis.psi.target_size} samples",
+    )
+
+    console.print(table)
+
+    console.print(
+        Panel(
+            f"[bold]Status:[/bold] [{sev_color}]{analysis.overall_severity}[/{sev_color}]\n"
+            f"[bold]Summary:[/bold] {analysis.composite_summary}\n"
+            f"[bold]Action Recommendation:[/bold] {analysis.recommended_action}",
+            title="[bold cyan]Drift Observatory Operational Action Directive[/bold cyan]",
+            border_style=sev_color,
+        )
+    )
+
+
+@drift_app.command("events")
+def drift_events_cmd(
+    judge: Optional[str] = typer.Option(None, "--judge", "-j", help="Filter by judge persona."),
+    severity: Optional[str] = typer.Option(None, "--severity", "-s", help="Filter by severity (LOW, WARNING, CRITICAL)."),
+    limit: int = typer.Option(20, "--limit", "-l", help="Maximum events to display."),
+):
+    """List historical longitudinal drift alert events."""
+    events = _CLI_DRIFT_OBSERVATORY.get_drift_events(judge_name=judge, severity=severity, limit=limit)
+
+    if not events:
+        console.print("[dim]No longitudinal drift events recorded matching criteria.[/dim]")
+        return
+
+    table = Table(title="Historical Longitudinal Drift Alerts", border_style="red")
+    table.add_column("Event ID", style="bold yellow")
+    table.add_column("Judge", style="bold cyan")
+    table.add_column("Target Model", style="white")
+    table.add_column("PSI", justify="center")
+    table.add_column("KS D (p-val)", justify="center")
+    table.add_column("Shift", justify="center")
+    table.add_column("Severity", justify="center")
+
+    for ev in events:
+        sev_col = "red" if ev.severity == "CRITICAL" else ("yellow" if ev.severity == "WARNING" else "green")
+        table.add_row(
+            ev.id,
+            ev.judge_name,
+            ev.target_model,
+            f"{ev.psi_score:.3f}",
+            f"{ev.ks_statistic:.3f} ({ev.ks_p_value:.2e})",
+            f"{ev.mean_shift:+.1f}",
+            f"[{sev_col}]{ev.severity}[/{sev_col}]",
+        )
+    console.print(table)
+
+
+@drift_app.command("summary")
+def drift_summary_cmd():
+    """Display aggregated Drift Observatory operational summary."""
+    summary = _CLI_DRIFT_OBSERVATORY.get_summary()
+
+    table = Table(title="Drift Observatory Operational Telemetry", border_style="cyan")
+    table.add_column("Metric", style="bold yellow")
+    table.add_column("Value", style="bold white")
+
+    table.add_row("Total Evaluations Tracked", str(summary["total_evaluations_recorded"]))
+    table.add_row("Total Drift Alerts Generated", str(summary["total_drift_events"]))
+    table.add_row("Unique Evaluator Judges", str(summary["unique_judges_monitored"]))
+    table.add_row("Unique Target Models", str(summary["unique_models_monitored"]))
+    table.add_row("Critical Alerts", str(summary["severity_counts"].get("CRITICAL", 0)))
+    table.add_row("Warning Alerts", str(summary["severity_counts"].get("WARNING", 0)))
+
+    console.print(table)
 
 
 @app.command("serve")

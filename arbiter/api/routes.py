@@ -21,6 +21,10 @@ from arbiter.api.schemas import (
     RecordFailureResponse,
     MemoryConstraintRequest,
     MemoryConstraintResponse,
+    DriftDetectionRequest,
+    DriftDetectionResponse,
+    LogDriftEventRequest,
+    DriftSummaryResponse,
 )
 from arbiter.verifier.hallucination import GroundedVerifier
 from arbiter.debate.council import JudgeCouncil
@@ -28,9 +32,11 @@ from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer
 from arbiter.graph.neo4j import Neo4jGraphStore
 from arbiter.graph.queries import get_judge_trust_fingerprint
 from arbiter.memory.graphrag import GraphRAGMemory
+from arbiter.drift.detector import DriftEvent, DriftObservatory
 
 _GRAPH_STORE = Neo4jGraphStore(in_memory=True)
 _GRAPHRAG_MEMORY = GraphRAGMemory(graph_store=_GRAPH_STORE)
+_DRIFT_OBSERVATORY = DriftObservatory()
 
 
 
@@ -251,6 +257,72 @@ def get_memory_constraints_endpoint(req: MemoryConstraintRequest) -> MemoryConst
         augmented_prompt=augmented,
         matched_failures=matched,
     )
+
+
+@router.post("/v1/drift/detect", response_model=DriftDetectionResponse, tags=["Drift"])
+def detect_drift_endpoint(req: DriftDetectionRequest) -> DriftDetectionResponse:
+    """Analyze score distribution drift using Population Stability Index (PSI) and Kolmogorov-Smirnov test."""
+    if len(req.baseline_scores) == 0 or len(req.current_scores) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Baseline and current score arrays must contain at least 1 score.",
+        )
+    analysis = _DRIFT_OBSERVATORY.compare_distributions(
+        baseline_scores=req.baseline_scores,
+        current_scores=req.current_scores,
+        judge_name=req.judge_name,
+        target_model=req.target_model,
+    )
+    return DriftDetectionResponse(
+        judge_name=analysis.judge_name,
+        target_model=analysis.target_model,
+        psi_score=analysis.psi.psi_score,
+        ks_statistic=analysis.ks.statistic,
+        ks_p_value=analysis.ks.p_value,
+        wasserstein_distance=analysis.ks.wasserstein_distance,
+        mean_shift=analysis.ks.mean_shift,
+        cohen_d=analysis.ks.cohen_d,
+        is_drift_detected=analysis.is_drift_detected,
+        overall_severity=analysis.overall_severity,
+        composite_summary=analysis.composite_summary,
+        recommended_action=analysis.recommended_action,
+    )
+
+
+@router.get("/v1/drift/events", response_model=List[DriftEvent], tags=["Drift"])
+def list_drift_events_endpoint(
+    judge: Optional[str] = None,
+    severity: Optional[str] = None,
+    limit: int = 50,
+) -> List[DriftEvent]:
+    """Retrieve historical longitudinal drift alerts."""
+    return _DRIFT_OBSERVATORY.get_drift_events(judge_name=judge, severity=severity, limit=limit)
+
+
+@router.post("/v1/drift/events", response_model=Dict[str, str], tags=["Drift"])
+def record_drift_event_endpoint(req: LogDriftEventRequest) -> Dict[str, str]:
+    """Log an automated or external longitudinal drift alert."""
+    event = DriftEvent(
+        judge_name=req.judge_name,
+        target_model=req.target_model,
+        psi_score=req.psi_score,
+        ks_statistic=req.ks_statistic,
+        ks_p_value=req.ks_p_value,
+        wasserstein_dist=req.wasserstein_dist,
+        mean_shift=req.mean_shift,
+        severity=req.severity,
+        message=req.message,
+    )
+    _DRIFT_OBSERVATORY.record_drift_event(event)
+    return {"status": "RECORDED", "event_id": event.id}
+
+
+@router.get("/v1/drift/summary", response_model=DriftSummaryResponse, tags=["Drift"])
+def drift_summary_endpoint() -> DriftSummaryResponse:
+    """Retrieve overall longitudinal telemetry summary across all evaluators and models."""
+    summary = _DRIFT_OBSERVATORY.get_summary()
+    return DriftSummaryResponse(**summary)
+
 
 
 

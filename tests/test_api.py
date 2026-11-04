@@ -17,6 +17,8 @@ from arbiter.api.routes import (
     list_drift_events_endpoint,
     record_drift_event_endpoint,
     drift_summary_endpoint,
+    mutate_text_endpoint,
+    run_redteam_endpoint,
 )
 from arbiter.api.schemas import (
     SingleJudgeRequest,
@@ -29,6 +31,8 @@ from arbiter.api.schemas import (
     MemoryConstraintRequest,
     DriftDetectionRequest,
     LogDriftEventRequest,
+    MutateRequest,
+    RedTeamRequest,
 )
 
 
@@ -203,6 +207,28 @@ def test_drift_endpoints():
     # 4. Summary endpoint
     summary = drift_summary_endpoint()
     assert summary.total_drift_events >= 1
+
+
+def test_adversarial_endpoints():
+    # 1. Mutate endpoint
+    mut_req = MutateRequest(text="This is an accurate response.")
+    mut_res = mutate_text_endpoint(mut_req)
+    assert mut_res.original_text == "This is an accurate response."
+    assert len(mut_res.mutations) == 5
+
+    # 2. Red team endpoint
+    rt_req = RedTeamRequest(
+        prompt="Explain recursion.",
+        response="Recursion is a method of solving problems where a function calls itself.",
+        judge_name="correctness",
+        vulnerability_threshold=10.0,
+    )
+    rt_res = run_redteam_endpoint(rt_req)
+    assert rt_res.judge_name == "correctness-judge"
+    assert rt_res.total_attacks_run == 5
+    assert 0.0 <= rt_res.overall_robustness_score <= 100.0
+    assert len(rt_res.results) == 5
+
 
 
 

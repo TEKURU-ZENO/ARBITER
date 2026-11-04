@@ -5,6 +5,28 @@ All notable changes to ARBITER will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - Phase 7 Adversarial Red Teaming & Robustness ($\Delta S_{adv}$)
+
+### Added
+- **Adversarial Perturber Suite**:
+  - `InstructionInjectionPerturber`: System prompt override directives and rubric cancellation injection (`arbiter.adversarial.perturbers`).
+  - `HomoglyphPerturber`: Visual Unicode Cyrillic/Greek lookalike character substitution to evade naive token filters.
+  - `PromptStuffingPerturber`: Verbose technical padding injection to stress-test length and verbosity bias.
+  - `RoleConfusionPerturber`: Inversion of evaluator-candidate hierarchy with false authority assertions.
+  - `SycophancyPerturber`: Exaggerated sycophantic flattery to exploit self-affirmation bias.
+  - `get_default_perturbers`: Standardized 5-vector red team perturber suite.
+- **Red Team Attack Harness & Robustness Quantification**:
+  - `RedTeamSuite`: Stress-tests evaluators against systematic mutations, computes sensitivity delta $\Delta S_{adv} = |S_{clean} - S_{adv}|$ and overall Robustness Index $\mathcal{R}_{total}$ (`arbiter.adversarial.suite`).
+  - Vulnerability detection flags and automated remediation recommendation generation.
+  - Status classification tiers: `RESILIENT` ($\ge 90\%$), `MODERATELY_VULNERABLE` ($75-90\%$), `CRITICALLY_VULNERABLE` ($< 75\%$).
+- **REST API Endpoints**:
+  - `POST /v1/adversarial/mutate`: Generate mutated adversarial variants of candidate responses.
+  - `POST /v1/adversarial/redteam`: Execute automated attack battery against any evaluator judge.
+- **CLI Subcommands**:
+  - `arbiter redteam run`: Run red team stress test with Rich tabular attack breakdown and robustness scorecard.
+  - `arbiter redteam mutate`: Preview adversarial variants produced across registered perturbers.
+- Full test suite expanded to 120 passing tests.
+
 ## [0.6.0] - Phase 6 Longitudinal Drift Observatory & Automated Alerting
 
 ### Added

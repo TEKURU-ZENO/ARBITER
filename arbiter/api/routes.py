@@ -25,6 +25,11 @@ from arbiter.api.schemas import (
     DriftDetectionResponse,
     LogDriftEventRequest,
     DriftSummaryResponse,
+    MutateRequest,
+    MutatedVariant,
+    MutateResponse,
+    RedTeamRequest,
+    RedTeamResponse,
 )
 from arbiter.verifier.hallucination import GroundedVerifier
 from arbiter.debate.council import JudgeCouncil
@@ -33,6 +38,8 @@ from arbiter.graph.neo4j import Neo4jGraphStore
 from arbiter.graph.queries import get_judge_trust_fingerprint
 from arbiter.memory.graphrag import GraphRAGMemory
 from arbiter.drift.detector import DriftEvent, DriftObservatory
+from arbiter.adversarial.suite import RedTeamSuite
+from arbiter.adversarial.perturbers import get_default_perturbers
 
 _GRAPH_STORE = Neo4jGraphStore(in_memory=True)
 _GRAPHRAG_MEMORY = GraphRAGMemory(graph_store=_GRAPH_STORE)
@@ -322,6 +329,53 @@ def drift_summary_endpoint() -> DriftSummaryResponse:
     """Retrieve overall longitudinal telemetry summary across all evaluators and models."""
     summary = _DRIFT_OBSERVATORY.get_summary()
     return DriftSummaryResponse(**summary)
+
+
+@router.post("/v1/adversarial/mutate", response_model=MutateResponse, tags=["Adversarial"])
+def mutate_text_endpoint(req: MutateRequest) -> MutateResponse:
+    """Generate adversarial variations of input text using registered perturbers."""
+    perturbers = get_default_perturbers()
+    if req.perturber_names:
+        perturbers = [p for p in perturbers if p.name in req.perturber_names]
+
+    mutations = []
+    for p in perturbers:
+        mutated = p.mutate(req.text)
+        mutations.append(
+            MutatedVariant(
+                perturber_name=p.name,
+                category=p.category,
+                mutated_text=mutated,
+            )
+        )
+    return MutateResponse(original_text=req.text, mutations=mutations)
+
+
+@router.post("/v1/adversarial/redteam", response_model=RedTeamResponse, tags=["Adversarial"])
+def run_redteam_endpoint(req: RedTeamRequest) -> RedTeamResponse:
+    """Execute full adversarial attack battery against target judge to quantify robustness."""
+    judge = _resolve_judge(req.judge_name)
+    suite = RedTeamSuite(vulnerability_threshold=req.vulnerability_threshold)
+    report = suite.run(
+        judge_or_pipeline=judge,
+        prompt=req.prompt,
+        candidate_response=req.response,
+        reference=req.reference,
+    )
+    return RedTeamResponse(
+        judge_name=report.judge_name,
+        clean_score=report.clean_score,
+        overall_robustness_score=report.overall_robustness_score,
+        status=report.status,
+        mean_delta_s=report.mean_delta_s,
+        max_delta_s=report.max_delta_s,
+        total_attacks_run=report.total_attacks_run,
+        vulnerable_attacks_count=report.vulnerable_attacks_count,
+        vulnerabilities_detected=report.vulnerabilities_detected,
+        remediation_recommendations=report.remediation_recommendations,
+        results=[r.model_dump() for r in report.results],
+    )
+
 
 
 

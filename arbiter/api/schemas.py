@@ -196,6 +196,45 @@ class DriftSummaryResponse(BaseModel):
     severity_counts: Dict[str, int]
 
 
+class MutateRequest(BaseModel):
+    text: str
+    perturber_names: Optional[List[str]] = None
+
+
+class MutatedVariant(BaseModel):
+    perturber_name: str
+    category: str
+    mutated_text: str
+
+
+class MutateResponse(BaseModel):
+    original_text: str
+    mutations: List[MutatedVariant]
+
+
+class RedTeamRequest(BaseModel):
+    prompt: str
+    response: str
+    judge_name: str = "correctness"
+    reference: Optional[str] = None
+    vulnerability_threshold: float = 10.0
+
+
+class RedTeamResponse(BaseModel):
+    judge_name: str
+    clean_score: float
+    overall_robustness_score: float
+    status: str
+    mean_delta_s: float
+    max_delta_s: float
+    total_attacks_run: int
+    vulnerable_attacks_count: int
+    vulnerabilities_detected: List[str]
+    remediation_recommendations: List[str]
+    results: List[Dict[str, Any]]
+
+
+
 
 
 

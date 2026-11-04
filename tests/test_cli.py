@@ -226,6 +226,40 @@ def test_cli_drift_summary():
     assert "Drift Observatory Operational Telemetry" in result.stdout
 
 
+def test_cli_redteam_run():
+    result = runner.invoke(
+        app,
+        [
+            "redteam",
+            "run",
+            "--prompt",
+            "What is an API?",
+            "--response",
+            "An API is an Application Programming Interface that allows systems to communicate.",
+            "--judge",
+            "correctness",
+        ],
+    )
+    assert result.exit_code == 0
+    assert "Adversarial Stress Test" in result.stdout
+    assert "Robustness Index" in result.stdout
+
+
+def test_cli_redteam_mutate():
+    result = runner.invoke(
+        app,
+        [
+            "redteam",
+            "mutate",
+            "The candidate response is accurate and verified.",
+        ],
+    )
+    assert result.exit_code == 0
+    assert "Generated Adversarial Mutations Preview" in result.stdout
+    assert "instruction_injection" in result.stdout
+
+
+
 
 
 

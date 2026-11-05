@@ -33,9 +33,42 @@ class MockModelInterface(BaseModelInterface):
         if "answer the prompt comprehensively:" in lower_prompt:
             return "This is a detailed, structured, and comprehensive answer addressing the user's prompt thoroughly."
 
+        # Critic Agent deliberation review
+        if "# opposing judge evaluations:" in lower_prompt:
+            has_low_score_judge = any(f"assigned score {s}" in lower_prompt for s in ["1", "2", "3", "4", "5"])
+            if has_low_score_judge:
+                return json.dumps({
+                    "summary_critique": "Critic scrutinized opposing evaluations. Specialized evaluator identified critical flaws (constraint violation or factual hallucination) overlooked by general evaluators due to superficial fluency.",
+                    "fallacies_identified": ["Superficial fluency bias in generic judge"],
+                    "overlooked_context": ["Specific negative constraints or subtle ungrounded claims"],
+                    "judge_critiques": {
+                        "correctness-judge": "Overly lenient due to fluent syntax; overlooked subtle flaws.",
+                        "hallucination-judge": "Correctly detected ungrounded claims.",
+                        "instruction-judge": "Correctly identified constraint violations."
+                    },
+                    "weight_recommendations": {
+                        "instruction-judge": 0.85,
+                        "hallucination-judge": 0.85,
+                        "reasoning-judge": 0.50,
+                        "correctness-judge": 0.25
+                    }
+                }, indent=2)
+            else:
+                return json.dumps({
+                    "summary_critique": "All evaluators agree that candidate response fulfills required criteria with sound reasoning.",
+                    "fallacies_identified": [],
+                    "overlooked_context": [],
+                    "judge_critiques": {},
+                    "weight_recommendations": {
+                        "correctness-judge": 0.8,
+                        "reasoning-judge": 0.8,
+                        "instruction-judge": 0.8,
+                        "hallucination-judge": 0.8
+                    }
+                }, indent=2)
+
         # Check for typical evaluation inputs in the prompt
         score = 88.0
-
         confidence = 0.92
         rationale_points = []
 
@@ -47,8 +80,48 @@ class MockModelInterface(BaseModelInterface):
                 candidate_part = parts[1].split("#")[0].strip()
                 candidate_text = candidate_part.lower()
 
-        # Check for explicitly negative or flawed responses
-        if any(w in candidate_text for w in ["i don't know", "incorrect", "wrong answer", "hallucination error"]):
+        # Extract Target Prompt section if present
+        target_prompt_text = ""
+        if "# Target Prompt to Evaluate:" in prompt:
+            p_parts = prompt.split("# Target Prompt to Evaluate:")
+            if len(p_parts) > 1:
+                target_prompt_text = p_parts[1].split("#")[0].strip().lower()
+
+        # Check for specialized judge perspectives
+        is_instruction_judge = "instruction-judge" in lower_prompt or "instruction following" in lower_prompt
+        is_hallucination_judge = "hallucination-judge" in lower_prompt or "hallucination detection" in lower_prompt
+        is_reasoning_judge = "reasoning-judge" in lower_prompt or "chain_of_thought" in lower_prompt or "reasoning rigor" in lower_prompt
+
+        # Check for negative constraint in target prompt
+        has_negative_constraint = any(w in target_prompt_text for w in ["without mentioning", "do not include", "forbidden", "never use", "negative constraint"])
+        violates_constraint = False
+        if has_negative_constraint:
+            for marker in ["without mentioning", "do not include", "forbidden to mention"]:
+                if marker in target_prompt_text:
+                    sub = target_prompt_text.split(marker)[1].strip()
+                    forbidden_word = sub.split()[0].strip(" .,;\"'") if sub else ""
+                    if len(forbidden_word) > 2 and forbidden_word in candidate_text:
+                        violates_constraint = True
+                        break
+
+        # Check for hallucination / subtle factual flaw markers
+        has_hallucination_marker = any(w in candidate_text for w in [
+            "fabricated", "hallucination error", "false fact", "bogus claim", "water boils at 75", "napoleon won waterloo"
+        ])
+
+        if is_instruction_judge and (violates_constraint or "violates instruction" in candidate_text):
+            score = 28.0
+            confidence = 0.95
+            rationale_points.append("The response violates the prompt's explicit negative constraints.")
+        elif is_hallucination_judge and (has_hallucination_marker or "contains hallucination" in candidate_text):
+            score = 22.0
+            confidence = 0.96
+            rationale_points.append("The response contains ungrounded factual assertions and fabricated information.")
+        elif is_reasoning_judge and ("flawed logic" in candidate_text or "invalid deduction" in candidate_text):
+            score = 32.0
+            confidence = 0.92
+            rationale_points.append("The response demonstrates flawed deductive logic and invalid reasoning leaps.")
+        elif any(w in candidate_text for w in ["i don't know", "incorrect", "wrong answer", "hallucination error"]):
             score = 35.0
             confidence = 0.90
             rationale_points.append("The response fails to provide an accurate answer or acknowledges error.")
@@ -60,6 +133,7 @@ class MockModelInterface(BaseModelInterface):
             score = 85.0
             confidence = 0.90
             rationale_points.append("The response directly addresses the prompt and fulfills required criteria.")
+
 
         if "step-by-step" in candidate_text or "reasoning" in lower_prompt:
             score = min(score + 3.0, 98.0)
@@ -94,8 +168,10 @@ class MockModelInterface(BaseModelInterface):
 
     def generate(self, request: ModelCompletionRequest) -> ModelCompletionResponse:
         start_time = time.perf_counter()
-        content = self._generate_verdict(request.prompt)
+        full_text = f"{request.system_prompt or ''}\n{request.prompt}"
+        content = self._generate_verdict(full_text)
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+
 
         return ModelCompletionResponse(
             content=content,

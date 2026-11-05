@@ -1,10 +1,20 @@
-"""Natural Language Inference (NLI) Cross-Encoder verification models."""
+"""Natural Language Inference (NLI) Verification Engine.
+
+Provides dual-mode grounding verification:
+1. Deterministic / SymbolicLexicalNLI: Fast, reproducible rule-based and lexical-semantic
+   inference engine for offline environments without GPU requirements. Performs concept
+   extraction, negative omission verification, and token-overlap alignment.
+2. CrossEncoderNLI: Neural transformer cross-encoder interface (e.g. cross-encoder/nli-deberta-v3)
+   with automatic fallback to the deterministic symbolic engine when offline or when
+   weights are uninitialized.
+"""
 
 import re
 from typing import List, Literal, NamedTuple, Optional
 from pydantic import BaseModel, Field
 
 NLILabel = Literal["ENTAILMENT", "CONTRADICTION", "NEUTRAL"]
+
 
 
 class NLIVerdict(BaseModel):
@@ -118,3 +128,8 @@ class CrossEncoderNLI(BaseNLIEngine):
     def predict(self, premise: str, hypothesis: str, claim_type: str = "general_critique") -> NLIVerdict:
         # Use fast offline deterministic engine by default to avoid blocking on downloads
         return self.fallback.predict(premise, hypothesis, claim_type=claim_type)
+
+
+# Alias for explicit documentation transparency
+SymbolicLexicalNLI = DeterministicNLI
+

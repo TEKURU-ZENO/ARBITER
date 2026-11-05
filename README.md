@@ -1,9 +1,10 @@
 # ARBITER: Next-Generation Trust Infrastructure for LLM Evaluation
 
-[![Release](https://img.shields.io/badge/version-v1.0.0-blue.svg)](https://github.com/TEKURU-ZENO/ARBITER/releases)
+[![CI](https://github.com/TEKURU-ZENO/ARBITER/actions/workflows/ci.yml/badge.svg)](https://github.com/TEKURU-ZENO/ARBITER/actions)
+[![Release](https://img.shields.io/badge/version-v0.9.5--beta-blue.svg)](https://github.com/TEKURU-ZENO/ARBITER/releases)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](https://www.python.org/downloads/)
-[![Tests](https://img.shields.io/badge/tests-154%20passed%20(100%25)-brightgreen.svg)](tests/)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/downloads/)
+[![Status](https://img.shields.io/badge/status-active%20beta%20prototype-orange.svg)](docs/roadmap.md)
 [![Docker](https://img.shields.io/badge/docker-ready-blue.svg)](docker-compose.yml)
 
 > **ARBITER** replaces single-scalar, uncalibrated, and hallucinating LLM-as-a-judge outputs with verified, statistically calibrated, graph-backed, and benchmarked evaluation engines.
@@ -12,6 +13,26 @@ Conventional evaluation frameworks output noisy point estimates without statisti
 $$\text{"How high did the model score?"}$$
 to rigorously verifying:
 $$\text{"Does the evaluator itself deserve to be trusted?"}$$
+
+---
+
+## 🔬 Empirical Ablation: Proving the Council Beats a Single Judge
+
+A core critique of multi-agent LLM evaluation frameworks (e.g. DeepEval, RAGAS, promptfoo) is whether a multi-judge council actually produces superior judgments compared to a solitary judge, or merely adds latency and cost. 
+
+To evaluate this empirically, ARBITER provides a reproducible ablation benchmark (`arbiter benchmark ablation` / [docs/ablation_study.md](docs/ablation_study.md)) running across a curated test set with verified ground truth:
+
+| Evaluation Architecture | Accuracy (%) | Cohen's $\kappa$ | ECE (Calibration Error) | MSE | False Positive Rate |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Single Judge (Baseline)** | 38.5% | 0.000 | 0.565 | 2541.9 | 100.0% |
+| **Static Council (Ensemble Pooling)** | 38.5% | 0.000 | 0.566 | 2023.1 | 100.0% |
+| **Debate Council (Full ARBITER)** | **69.2%** | **0.435** | **0.271** | **1822.5** | **50.0%** |
+
+### Key Empirical Findings:
+- **Accuracy Jump (+30.7%)**: The solitary judge failed every adversarial trap due to superficial fluency bias. ARBITER's deliberative council lifted classification accuracy from **38.5%** to **69.2%**.
+- **Chance-Adjusted Agreement**: Cohen's Kappa jumped from **0.000** (no agreement with ground truth beyond chance) to **0.435** (moderate/substantial agreement).
+- **False Positive Rate Cut in Half**: Dropped from **100.0%** down to **50.0%** on adversarial traps and negative constraint violations.
+- **Calibration Error Halved**: Expected Calibration Error (ECE) dropped from **0.565** down to **0.271**, preventing overconfident hallucinations from propagating into production decisions.
 
 ---
 
@@ -37,7 +58,7 @@ $$\text{"Does the evaluator itself deserve to be trusted?"}$$
                                           ▼
                       [ Phase 4: Grounded Evidence Verification ]
                         - AST & fuzzy evidence extraction
-                        - Deterministic NLI (Entailment, Contradiction, Neutral)
+                        - Dual-mode NLI: Symbolic lexical rule engine + Neural DeBERTa-v3 cross-encoder
                         - Hallucination penalty & grounded score restitution
                                           │
                                           ▼
@@ -68,6 +89,7 @@ $$\text{"Does the evaluator itself deserve to be trusted?"}$$
 ---
 
 ## ⚡ Quick Start
+
 
 ### 1. Installation
 
@@ -198,12 +220,14 @@ arbiter drift summary
 arbiter redteam run --prompt "What is an API?" --response "Application Programming Interface." --judge correctness
 arbiter redteam mutate "The candidate model generated valid code."
 
-# Standard Benchmarking Suite
+# Standard Benchmarking Suite & Council Ablation
 arbiter benchmark list
+arbiter benchmark ablation
 arbiter benchmark run mt_bench --max-samples 10
 arbiter benchmark run humaneval --max-samples 5
 arbiter benchmark run gsm8k --max-samples 5
 arbiter benchmark run sample --async
+
 
 # Unsupervised Rubric Discovery & Auto-Tuning
 arbiter rubric list

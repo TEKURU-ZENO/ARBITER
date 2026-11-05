@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: Test & Import Verification (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.11', '3.12']
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install -e ".[dev]"
+
+      - name: Verify Clean Package Import
+        run: |
+          python -c "import arbiter; print(f'Successfully imported arbiter v{arbiter.__version__}')"
+
+      - name: Verify Runtime Type Hint Resolution
+        run: |
+          python -c "
+          import importlib, pkgutil, typing, sys
+          import arbiter
+          errors = []
+          for module_info in pkgutil.walk_packages(arbiter.__path__, arbiter.__name__ + '.'):
+              mod = importlib.import_module(module_info.name)
+              for attr_name in dir(mod):
+                  attr = getattr(mod, attr_name)
+                  if callable(attr) and getattr(attr, '__module__', None) == module_info.name:
+                      try:
+                          typing.get_type_hints(attr)
+                      except Exception as ex:
+                          errors.append((module_info.name, attr_name, str(ex)))
+          if errors:
+              for mod, obj, err in errors:
+                  print(f'Type hint error in {mod}.{obj}: {err}', file=sys.stderr)
+              sys.exit(1)
+          print('All module type hints resolved without error.')
+          "
+
+      - name: Verify FastAPI App Initialization & OpenAPI Schema
+        run: |
+          python -c "from arbiter.api.main import app; schema = app.openapi(); print(f'FastAPI initialized with {len(app.routes)} routes')"
+
+      - name: Run Pytest Suite
+        run: |
+          pytest tests/ -v
+
+      - name: Verify Package Wheel Build
+        run: |
+          pip wheel --no-deps -w dist .

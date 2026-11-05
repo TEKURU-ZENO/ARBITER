@@ -102,12 +102,14 @@ class CriticAgent:
                 "weight_recommendations": {},
             }
 
-        weights = data.get("weight_recommendations", {})
-        # Ensure every judge has a valid positive weight
+        raw_weights = data.get("weight_recommendations", {})
+        # Ensure only participating panel judges have valid positive weights
+        final_weights = {}
         for v in verdicts:
-            if v.judge_name not in weights or weights[v.judge_name] <= 0.0:
-                # Default weight proportional to stated confidence
-                weights[v.judge_name] = round(max(0.1, v.confidence), 2)
+            w_val = raw_weights.get(v.judge_name)
+            if w_val is None or w_val <= 0.0:
+                w_val = round(max(0.1, v.confidence), 2)
+            final_weights[v.judge_name] = round(float(w_val), 2)
 
         return CriticReview(
             critic_name=self.name,
@@ -115,5 +117,6 @@ class CriticAgent:
             fallacies_identified=data.get("fallacies_identified", []),
             overlooked_context=data.get("overlooked_context", []),
             judge_critiques=data.get("judge_critiques", {}),
-            weight_recommendations=weights,
+            weight_recommendations=final_weights,
         )
+

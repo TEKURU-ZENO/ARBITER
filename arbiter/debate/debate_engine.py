@@ -86,18 +86,23 @@ class DeliberativeDebateEngine:
                 review = state["critic_review"]
                 weights = review.weight_recommendations if review else {}
 
-                # Compute current spread
+                # Compute current spread and critique-weighted mean
                 scores = [v.score for v in current_verdicts]
                 spread = max(scores) - min(scores) if scores else 0.0
-                mean_score = sum(scores) / len(scores) if scores else 70.0
+                total_w = sum(weights.get(v.judge_name, 0.5) for v in current_verdicts)
+                if total_w > 0:
+                    mean_score = sum(weights.get(v.judge_name, 0.5) * v.score for v in current_verdicts) / total_w
+                else:
+                    mean_score = sum(scores) / len(scores) if scores else 70.0
 
                 # Dissenting judges adjust scores toward the critique-weighted mean
                 revised_verdicts = []
                 for v in current_verdicts:
-                    # Judges with lower recommended weights concede slightly more toward the mean
+                    # Judges with lower recommended weights concede slightly more toward the critique-weighted mean
                     judge_weight = weights.get(v.judge_name, 0.5)
-                    adaptation_factor = 0.35 * (1.0 - (judge_weight * 0.5))
+                    adaptation_factor = 0.40 * (1.0 - (judge_weight * 0.4))
                     delta = (mean_score - v.score) * adaptation_factor
+
 
                     new_score = round(max(0.0, min(100.0, v.score + delta)), 1)
                     new_conf = round(min(1.0, v.confidence + 0.02), 2)
@@ -224,8 +229,13 @@ class DeliberativeDebateEngine:
                 break
 
             # Judges adjust based on critique recommendations
-            mean_score = sum(scores) / len(scores)
-            weights = critic_review.weight_recommendations
+            weights = critic_review.weight_recommendations if critic_review else {}
+            total_w = sum(weights.get(v.judge_name, 0.5) for v in current_verdicts)
+            if total_w > 0:
+                mean_score = sum(weights.get(v.judge_name, 0.5) * v.score for v in current_verdicts) / total_w
+            else:
+                mean_score = sum(scores) / len(scores) if scores else 70.0
+
             revised_verdicts = []
             for v in current_verdicts:
                 judge_w = weights.get(v.judge_name, 0.5)
@@ -233,6 +243,7 @@ class DeliberativeDebateEngine:
                 adaptation = 0.40 * (1.0 - (judge_w * 0.4))
                 score_shift = (mean_score - v.score) * adaptation
                 new_score = round(max(0.0, min(100.0, v.score + score_shift)), 1)
+
 
                 revised = v.model_copy(
                     update={

@@ -1,6 +1,6 @@
 """Consensus mechanisms: Majority Voting, Confidence-Weighted, and Bias-Adjusted Consensus."""
 
-from typing import Dict, List, NamedTuple, Optional, Sequence
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 import numpy as np
 
 from arbiter.judges.base import EvaluationVerdict

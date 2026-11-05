@@ -37,7 +37,9 @@ from arbiter.adversarial.suite import RedTeamSuite
 from arbiter.adversarial.perturbers import get_default_perturbers
 from arbiter.benchmark.datasets import DatasetLoader
 from arbiter.benchmark.runner import BenchmarkRunner
+from arbiter.benchmark.ablation import CouncilAblationStudy
 from arbiter.tasks.jobs import get_job_manager
+
 from arbiter.tasks.worker import submit_async_benchmark, start_worker
 from arbiter.discovery.extractor import ContrastivePair, RubricDiscoveryEngine
 from arbiter.discovery.tuner import RubricAutoTuner, TuningObservation
@@ -1284,8 +1286,50 @@ def benchmark_status_cmd(
     console.print(table)
 
 
+@benchmark_app.command("ablation")
+def benchmark_ablation_cmd(
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="Filepath to write ablation markdown report."),
+):
+    """Run empirical ablation study comparing Single Judge vs. Static Council vs. Deliberative Debate."""
+    console.print("[bold cyan]Running Empirical Council Ablation Study...[/bold cyan]")
+    study = CouncilAblationStudy()
+    report = study.run_study()
+
+    table = Table(title="Empirical Ablation: Single Judge vs. Council Architecture")
+    table.add_column("Architecture", style="bold cyan")
+    table.add_column("Accuracy", style="green")
+    table.add_column("Cohen's Kappa", style="bold yellow")
+    table.add_column("ECE (Calib Error)", style="magenta")
+    table.add_column("MSE", style="white")
+    table.add_column("False Positive Rate", style="bold red")
+
+    for key in ["single_judge", "static_council", "debate_council"]:
+        if key in report.results:
+            r = report.results[key]
+            table.add_row(
+                r.display_name,
+                f"{r.accuracy_percent:.1f}%",
+                f"{r.cohen_kappa:.3f}",
+                f"{r.ece:.3f}",
+                f"{r.mse:.1f}",
+                f"{r.false_positive_rate_percent:.1f}%",
+            )
+
+    console.print(table)
+    for finding in report.key_findings:
+        console.print(f"[dim]• {finding}[/dim]")
+
+    if output:
+        p = Path(output)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(report.to_markdown())
+        console.print(f"[bold green]Report saved to: {output}[/bold green]")
+
+
 @tasks_app.command("list")
 def tasks_list_cmd(
+
     status: Optional[str] = typer.Option(None, "--status", "-s", help="Filter by job status."),
     limit: int = typer.Option(20, "--limit", "-l", help="Max jobs to display."),
 ):

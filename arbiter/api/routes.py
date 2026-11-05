@@ -1,8 +1,9 @@
 """FastAPI route definitions for evaluation and health monitoring."""
 
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, status
+
 from fastapi.responses import HTMLResponse
 
 from arbiter.api.schemas import (

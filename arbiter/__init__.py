@@ -4,8 +4,9 @@ A unified framework replacing single-scalar, uncalibrated LLM-as-a-judge scores
 with verified, calibrated, graph-backed, and benchmarked evaluation engines.
 """
 
-__version__ = "1.0.0"
+__version__ = "0.9.5"
 __author__ = "ARBITER Team"
+
 
 # Phase 1: Core Engine
 from arbiter.evaluation.pipeline import EvaluationPipeline

@@ -6,8 +6,9 @@ from pydantic import BaseModel, Field
 
 class HealthResponse(BaseModel):
     status: str = "healthy"
-    version: str = "1.0.0"
+    version: str = "0.9.5"
     service: str = "arbiter-trust-api"
+
 
 
 

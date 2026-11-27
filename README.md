@@ -301,7 +301,7 @@ python -m pytest tests/ -v
 ```
 
 ```
-============================ 154 passed in 12.18s =============================
+============================ 156 passed in 10.63s =============================
 ```
 
 ---
@@ -309,6 +309,7 @@ python -m pytest tests/ -v
 ## 📜 Documentation
 
 Detailed engineering and theoretical specifications are located under [`docs/`](docs/):
+- [Council Ablation Study](docs/ablation_study.md)
 - [System Architecture](docs/architecture.md)
 - [System Design](docs/system_design.md)
 - [API Specifications](docs/api_spec.md)

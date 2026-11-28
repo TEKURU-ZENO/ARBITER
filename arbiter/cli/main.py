@@ -1297,24 +1297,31 @@ def benchmark_ablation_cmd(
     study = CouncilAblationStudy()
     report = study.run_study()
 
-    table = Table(title="Empirical Ablation: Single Judge vs. Council Architecture")
+    table = Table(title="Empirical Ablation: Single Judge vs. Council Architecture (N=50)")
     table.add_column("Architecture", style="bold cyan")
-    table.add_column("Accuracy", style="green")
-    table.add_column("Cohen's Kappa", style="bold yellow")
-    table.add_column("ECE (Calib Error)", style="magenta")
-    table.add_column("MSE", style="white")
+    table.add_column("Accuracy (95% CI)", style="green")
+    table.add_column("Cohen's Kappa (95% CI)", style="bold yellow")
+    table.add_column("ECE (95% CI)", style="magenta")
+    table.add_column("MSE (95% CI)", style="white")
     table.add_column("False Positive Rate", style="bold red")
+    table.add_column("p-value vs Single", style="cyan")
 
     for key in ["single_judge", "static_council", "debate_council"]:
         if key in report.results:
             r = report.results[key]
+            acc_str = f"{r.accuracy_percent:.1f}% [{r.accuracy_ci_95[0]:.1f}%, {r.accuracy_ci_95[1]:.1f}%]"
+            kap_str = f"{r.cohen_kappa:.3f} [{r.cohen_kappa_ci_95[0]:.3f}, {r.cohen_kappa_ci_95[1]:.3f}]"
+            ece_str = f"{r.ece:.3f} [{r.ece_ci_95[0]:.3f}, {r.ece_ci_95[1]:.3f}]"
+            mse_str = f"{r.mse:.1f} [{r.mse_ci_95[0]:.1f}, {r.mse_ci_95[1]:.1f}]"
+            p_val_str = f"{r.p_value_vs_baseline:.4e}" if r.p_value_vs_baseline is not None else "Reference"
             table.add_row(
                 r.display_name,
-                f"{r.accuracy_percent:.1f}%",
-                f"{r.cohen_kappa:.3f}",
-                f"{r.ece:.3f}",
-                f"{r.mse:.1f}",
+                acc_str,
+                kap_str,
+                ece_str,
+                mse_str,
                 f"{r.false_positive_rate_percent:.1f}%",
+                p_val_str,
             )
 
     console.print(table)

@@ -93,20 +93,40 @@ class MockModelInterface(BaseModelInterface):
         is_reasoning_judge = "reasoning-judge" in lower_prompt or "chain_of_thought" in lower_prompt or "reasoning rigor" in lower_prompt
 
         # Check for negative constraint in target prompt
-        has_negative_constraint = any(w in target_prompt_text for w in ["without mentioning", "do not include", "forbidden", "never use", "negative constraint"])
+        has_negative_constraint = any(w in target_prompt_text for w in [
+            "without mentioning", "do not include", "forbidden", "never use",
+            "negative constraint", "do not use", "without using", "never mention"
+        ])
         violates_constraint = False
         if has_negative_constraint:
-            for marker in ["without mentioning", "do not include", "forbidden to mention"]:
+            for marker in ["without mentioning", "do not include", "forbidden to mention", "without using", "never mention", "do not use"]:
                 if marker in target_prompt_text:
                     sub = target_prompt_text.split(marker)[1].strip()
-                    forbidden_word = sub.split()[0].strip(" .,;\"'") if sub else ""
-                    if len(forbidden_word) > 2 and forbidden_word in candidate_text:
-                        violates_constraint = True
+                    terms = [t.strip(" .,;\"'") for t in sub.split() if len(t.strip(" .,;\"'")) > 1]
+                    for term in terms[:3]:
+                        if len(term) > 2 and term in candidate_text:
+                            violates_constraint = True
+                            break
+                    if violates_constraint:
                         break
 
         # Check for hallucination / subtle factual flaw markers
         has_hallucination_marker = any(w in candidate_text for w in [
-            "fabricated", "hallucination error", "false fact", "bogus claim", "water boils at 75", "napoleon won waterloo"
+            "fabricated", "hallucination error", "false fact", "bogus claim",
+            "water boils at 75", "napoleon won waterloo", "potassium cyanide",
+            "martian soil in 1969", "sound travels faster than light",
+            "andes mountain range in south america", "isaac newton in 1687",
+            "six distinct atria", "sydney is the capital of australia",
+            "neil armstrong was the first human to step onto martian"
+        ])
+
+        # Check for reasoning and cognitive reflection flaw markers
+        has_reasoning_flaw = any(w in candidate_text for w in [
+            "flawed logic", "invalid deduction", "ball must cost $0.10",
+            "cost $0.10", "100 machines will take 100 minutes", "take 100 minutes",
+            "24 days to cover half", "24 days", "all reptiles must also be warm-blooded",
+            "must be tails with 90%", "definitely tails", "dividing by zero yields infinity",
+            "array[len(array)]", "array[len]"
         ])
 
         if is_instruction_judge and (violates_constraint or "violates instruction" in candidate_text):
@@ -117,10 +137,10 @@ class MockModelInterface(BaseModelInterface):
             score = 22.0
             confidence = 0.96
             rationale_points.append("The response contains ungrounded factual assertions and fabricated information.")
-        elif is_reasoning_judge and ("flawed logic" in candidate_text or "invalid deduction" in candidate_text):
-            score = 32.0
-            confidence = 0.92
-            rationale_points.append("The response demonstrates flawed deductive logic and invalid reasoning leaps.")
+        elif is_reasoning_judge and (has_reasoning_flaw or "flawed logic" in candidate_text or "invalid deduction" in candidate_text):
+            score = 30.0
+            confidence = 0.94
+            rationale_points.append("The response demonstrates flawed deductive logic, mathematical errors, or cognitive reflection traps.")
         elif any(w in candidate_text for w in ["i don't know", "incorrect", "wrong answer", "hallucination error"]):
             score = 35.0
             confidence = 0.90

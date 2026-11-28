@@ -44,7 +44,8 @@ postgres_data/
 !dashboard/*.html
 *.json_out
 output/
-reports/
+reports/*
+!reports/neural_judge_training_report.json
 checkpoints/*.pt
 
 # OS

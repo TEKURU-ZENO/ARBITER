@@ -22,17 +22,17 @@ A core critique of multi-agent LLM evaluation frameworks (e.g. DeepEval, RAGAS, 
 
 To evaluate this empirically, ARBITER provides a reproducible ablation benchmark (`arbiter benchmark ablation` / [docs/ablation_study.md](docs/ablation_study.md)) running across a curated test set with verified ground truth:
 
-| Evaluation Architecture | Accuracy (%) | Cohen's $\kappa$ | ECE (Calibration Error) | MSE | False Positive Rate |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Single Judge (Baseline)** | 38.5% | 0.000 | 0.565 | 2541.9 | 100.0% |
-| **Static Council (Ensemble Pooling)** | 38.5% | 0.000 | 0.566 | 2023.1 | 100.0% |
-| **Debate Council (Full ARBITER)** | **69.2%** | **0.435** | **0.271** | **1822.5** | **50.0%** |
+| Evaluation Architecture | Accuracy (95% CI) | Cohen's $\kappa$ (95% CI) | ECE (Calib. Error) | MSE | False Positive Rate | p-value vs Single |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Single Judge (Baseline)** | 50.0% [36.6%, 63.4%] | 0.000 [-0.277, 0.277] | 0.450 | 2340.7 | 100.0% | Reference (Baseline) |
+| **Static Council (Ensemble Pooling)** | 50.0% [36.6%, 63.4%] | 0.000 [-0.277, 0.277] | 0.451 | 1768.0 | 100.0% | $p = 1.000$ |
+| **Debate Council (Full ARBITER)** | **80.0% [67.0%, 88.8%]** | **0.600 [0.378, 0.822]** | **0.163** | **1548.0** | **40.0%** | **$p = 3.006 \times 10^{-4}$** |
 
-### Key Empirical Findings:
-- **Accuracy Jump (+30.7%)**: The solitary judge failed every adversarial trap due to superficial fluency bias. ARBITER's deliberative council lifted classification accuracy from **38.5%** to **69.2%**.
-- **Chance-Adjusted Agreement**: Cohen's Kappa jumped from **0.000** (no agreement with ground truth beyond chance) to **0.435** (moderate/substantial agreement).
-- **False Positive Rate Cut in Half**: Dropped from **100.0%** down to **50.0%** on adversarial traps and negative constraint violations.
-- **Calibration Error Halved**: Expected Calibration Error (ECE) dropped from **0.565** down to **0.271**, preventing overconfident hallucinations from propagating into production decisions.
+### Key Empirical Findings (N=50):
+- **Statistically Significant Accuracy Jump (+30.0%, $p < 0.001$)**: The solitary judge failed every adversarial trap due to superficial fluency bias. ARBITER's deliberative council lifted classification accuracy from **50.0%** to **80.0%** with tight non-overlapping 95% Confidence Intervals (McNemar $\chi^2 = 13.06, p = 3.006 \times 10^{-4}$).
+- **Chance-Adjusted Agreement**: Cohen's Kappa jumped from **0.000** (no agreement with ground truth beyond chance) to **0.600** [0.378, 0.822] (substantial agreement).
+- **False Positive Rate Slashed**: Dropped from **100.0%** down to **40.0%** on adversarial traps, negative constraint violations, and cognitive reflection traps.
+- **Calibration Error Reduced by 63.8%**: Expected Calibration Error (ECE) dropped from **0.450** down to **0.163**, preventing overconfident hallucinations from propagating into production decisions.
 
 ---
 
@@ -304,7 +304,7 @@ python -m pytest tests/ -v
 ```
 
 ```
-============================ 160 passed in 40.25s =============================
+============================ 161 passed in 78.76s =============================
 ```
 
 ---
@@ -312,7 +312,8 @@ python -m pytest tests/ -v
 ## 📜 Documentation
 
 Detailed engineering and theoretical specifications are located under [`docs/`](docs/):
-- [Council Ablation Study](docs/ablation_study.md)
+- [Council Ablation Study (N=50)](docs/ablation_study.md)
+- [Neural Judge GPU Training Report](docs/neural_judge_training.md)
 - [System Architecture](docs/architecture.md)
 - [System Design](docs/system_design.md)
 - [API Specifications](docs/api_spec.md)

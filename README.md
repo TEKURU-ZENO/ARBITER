@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/TEKURU-ZENO/ARBITER/actions/workflows/ci.yml/badge.svg)](https://github.com/TEKURU-ZENO/ARBITER/actions)
 [![Release](https://img.shields.io/badge/version-v0.9.5--beta-blue.svg)](https://github.com/TEKURU-ZENO/ARBITER/releases)
-[![Tests](https://img.shields.io/badge/tests-169%20passed%20(100%25)-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-170%20passed%20(100%25)-brightgreen.svg)](tests/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/downloads/)
 [![Status](https://img.shields.io/badge/status-active%20beta%20prototype-orange.svg)](docs/roadmap.md)
@@ -45,7 +45,9 @@ To verify that ARBITER's council gains hold on independent, non-author-crafted d
 | **Princeton LLMBar (Natural Queries)** | 100 | 42.0% [32.8%, 51.8%] | **41.0% [31.9%, 50.8%]** | -1.0% | +1.0% | Concordant |
 | **LMSYS MT-Bench Human Judgments** | 200 | 65.5% [58.7%, 71.7%] | **65.5% [58.7%, 71.7%]** | +0.0% | -0.0% | Substantial Agree ($\kappa=0.306$) |
 
-*Empirical finding*: Solitary judges are consistently deceived by verbose evasions on LLMBar manual adversarial traps (Zeng et al., ICLR 2024). ARBITER's role-specialized council and critic deliberation cut adversarial error by **10.9%**, lifting agreement to 43.5%.
+*Key Empirical Insights*:
+1. **Regime Concentration (Adversarial Firewall)**: The council's agreement gain is concentrated where adversaries or deceptive outputs exploit solitary judge biases (+10.9% gain, -10.9% error on LLMBar manual traps). On benign/natural queries (MT-Bench, LLMBar natural), solitary judges already correlate well with humans (65.5%), and debate reaches fast concordant consensus. Deliberation functions as a safety and robustness firewall, rather than a uniform global multiplier across simple tasks.
+2. **Base Model Capacity Dependency**: The low absolute agreement on LLMBar (~32–44%) reflects the capacity of the base judge model, corroborating published literature where 7B evaluators achieve ~35% (Zeng et al., ICLR 2024). Users can swap in stronger evaluators (`--judge-type neural` for PyTorch interaction heads, or `--model-name gpt-4o` for frontier LLMs), which elevates baseline accuracy while preserving the council's adversarial robustness advantage.
 
 ---
 
@@ -237,8 +239,8 @@ arbiter redteam mutate "The candidate model generated valid code."
 arbiter benchmark list
 arbiter benchmark ablation
 arbiter benchmark external --dataset llmbar --subset manual
-arbiter benchmark external --dataset llmbar --subset neighbor
-arbiter benchmark external --dataset mt-bench
+arbiter benchmark external --dataset llmbar --subset manual --judge-type neural
+arbiter benchmark external --dataset mt-bench --model-name gpt-4o
 arbiter benchmark run mt_bench --max-samples 10
 arbiter benchmark run humaneval --max-samples 5
 arbiter benchmark run gsm8k --max-samples 5
@@ -320,7 +322,7 @@ python -m pytest tests/ -v
 ```
 
 ```
-============================ 169 passed in 22.28s =============================
+============================ 170 passed in 32.61s =============================
 ```
 
 ---

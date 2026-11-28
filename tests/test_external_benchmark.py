@@ -88,10 +88,17 @@ def test_external_benchmark_runner_execution():
 def test_cli_benchmark_external_llmbar():
     result = cli_runner.invoke(app, ["benchmark", "external", "--dataset", "llmbar", "--subset", "manual", "--limit", "4"])
     assert result.exit_code == 0
-    assert "Running External Benchmark: LLMBAR (Subset: MANUAL)" in result.stdout
+    assert "Running External Benchmark: LLMBAR" in result.stdout
     assert "External Benchmark Evaluation" in result.stdout
     assert "Single Judge" in result.stdout
     assert "Debate Council" in result.stdout
+
+
+def test_cli_benchmark_external_neural():
+    result = cli_runner.invoke(app, ["benchmark", "external", "--dataset", "llmbar", "--subset", "manual", "--judge-type", "neural", "--limit", "2"])
+    assert result.exit_code == 0
+    assert "Running External Benchmark: LLMBAR" in result.stdout
+    assert "Judge: NEURAL" in result.stdout
 
 
 def test_cli_benchmark_external_mt_bench():

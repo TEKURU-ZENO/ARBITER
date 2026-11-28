@@ -56,6 +56,8 @@ class NeuralJudge(BaseJudge):
         response: str,
         reference: Optional[str] = None,
         rubric: Optional[Rubric] = None,
+        context: Optional[Dict[str, Any]] = None,
+        **kwargs: Any,
     ) -> EvaluationVerdict:
         """Run real neural forward pass on prompt and candidate response."""
         start_time = time.perf_counter()

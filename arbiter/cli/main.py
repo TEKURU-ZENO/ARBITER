@@ -1341,11 +1341,16 @@ def benchmark_ablation_cmd(
 def benchmark_external_cmd(
     dataset: str = typer.Option("llmbar", "--dataset", "-d", help="External benchmark dataset: 'llmbar' or 'mt-bench'."),
     subset: str = typer.Option("manual", "--subset", "-s", help="Subset: 'manual', 'neighbor', 'gptinst', 'natural', etc."),
+    judge_type: str = typer.Option("heuristic", "--judge-type", "-j", help="Judge backend: 'heuristic', 'neural', or 'remote'."),
+    model_name: Optional[str] = typer.Option(None, "--model-name", "-m", help="Model name (e.g. 'gpt-4o', 'claude-3-5-sonnet', 'deepseek-chat')."),
+    model_provider: Optional[str] = typer.Option(None, "--model-provider", help="Provider ('openai', 'vllm', 'ollama')."),
+    api_base: Optional[str] = typer.Option(None, "--api-base", help="Custom OpenAI-compatible API base URL."),
+    api_key: Optional[str] = typer.Option(None, "--api-key", help="API key for remote provider."),
     limit: Optional[int] = typer.Option(None, "--limit", "-l", help="Limit number of evaluation pairs."),
     output: Optional[str] = typer.Option(None, "--output", "-o", help="Filepath to write markdown report."),
 ):
     """Run public external benchmark (LLMBar / MT-Bench) comparing Single Judge vs. Council."""
-    console.print(f"[bold cyan]Running External Benchmark: {dataset.upper()} (Subset: {subset.upper()})...[/bold cyan]")
+    console.print(f"[bold cyan]Running External Benchmark: {dataset.upper()} (Subset: {subset.upper()}, Judge: {judge_type.upper()})...[/bold cyan]")
     runner = ExternalBenchmarkRunner()
 
     if dataset.lower() in ["llmbar"]:
@@ -1357,7 +1362,16 @@ def benchmark_external_cmd(
     else:
         raise typer.BadParameter(f"Unknown benchmark dataset: {dataset}. Expected 'llmbar' or 'mt-bench'.")
 
-    report = runner.run_benchmark(samples, benchmark_name=b_name, subset_name=subset)
+    report = runner.run_benchmark(
+        samples,
+        benchmark_name=b_name,
+        subset_name=subset,
+        judge_type=judge_type,
+        model_name=model_name,
+        model_provider=model_provider,
+        api_base=api_base,
+        api_key=api_key,
+    )
 
     table = Table(title=f"External Benchmark Evaluation: {b_name} ({subset.upper()}, N={len(samples)})")
     table.add_column("Architecture", style="bold cyan")

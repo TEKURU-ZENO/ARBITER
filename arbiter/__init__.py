@@ -15,6 +15,7 @@ from arbiter.judges.base import BaseJudge, EvaluationVerdict
 from arbiter.judges.correctness import CorrectnessJudge
 from arbiter.judges.reasoning import ReasoningJudge
 from arbiter.judges.rubric_judge import RubricJudge
+from arbiter.judges.neural import NeuralJudge
 
 # Phase 2: Statistical Reliability
 from arbiter.evaluation.reliability import JudgeReliabilityAnalyzer, JudgeReliabilityReport
@@ -59,6 +60,7 @@ __all__ = [
     "CorrectnessJudge",
     "ReasoningJudge",
     "RubricJudge",
+    "NeuralJudge",
     "Rubric",
     "RubricCriterion",
     "RubricLoader",

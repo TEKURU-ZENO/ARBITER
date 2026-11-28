@@ -118,15 +118,107 @@ class DeterministicNLI(BaseNLIEngine):
 
 
 class CrossEncoderNLI(BaseNLIEngine):
-    """Transformer Cross-Encoder NLI loader with automatic fallback to deterministic NLI."""
+    """Transformer Cross-Encoder NLI loader with automatic fallback to deterministic NLI.
 
-    def __init__(self, model_name: str = "cross-encoder/nli-deberta-v3-small"):
+    Can load real neural models (e.g. MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli) from
+    local Hugging Face cache on CUDA GPU / CPU.
+    """
+
+    def __init__(
+        self,
+        model_name: str = "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+        device: str = "auto",
+        use_neural: bool = True,
+    ):
         self.model_name = model_name
+        self.use_neural = use_neural
         self.fallback = DeterministicNLI()
+        self._device = "cuda" if (device == "auto" and self._is_cuda_available()) else ("cpu" if device == "auto" else device)
         self._model = None
+        self._tokenizer = None
+        self._init_failed = False
+
+    @staticmethod
+    def _is_cuda_available() -> bool:
+        try:
+            import torch
+            return torch.cuda.is_available()
+        except ImportError:
+            return False
+
+    def _load_model(self) -> bool:
+        if self._model is not None:
+            return True
+        if self._init_failed or not self.use_neural:
+            return False
+
+        try:
+            import os
+            from pathlib import Path
+            import torch
+            from transformers import DebertaV2Tokenizer, DebertaV2ForSequenceClassification
+
+            os.environ["HF_HUB_OFFLINE"] = "1"
+            os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
+            # Check local HF cache snapshots
+            cache_root = Path.home() / ".cache" / "huggingface" / "hub"
+            sanitized = "models--" + self.model_name.replace("/", "--")
+            snapshots_dir = cache_root / sanitized / "snapshots"
+
+            if snapshots_dir.exists():
+                snapshots = list(snapshots_dir.glob("*"))
+                if snapshots:
+                    target_dir = str(snapshots[0])
+                    self._tokenizer = DebertaV2Tokenizer.from_pretrained(target_dir, local_files_only=True)
+                    self._model = DebertaV2ForSequenceClassification.from_pretrained(target_dir, local_files_only=True)
+                    self._model.to(self._device)
+                    self._model.eval()
+                    return True
+
+            self._tokenizer = DebertaV2Tokenizer.from_pretrained(self.model_name, local_files_only=True)
+            self._model = DebertaV2ForSequenceClassification.from_pretrained(self.model_name, local_files_only=True)
+            self._model.to(self._device)
+            self._model.eval()
+            return True
+        except Exception:
+            self._init_failed = True
+            return False
 
     def predict(self, premise: str, hypothesis: str, claim_type: str = "general_critique") -> NLIVerdict:
-        # Use fast offline deterministic engine by default to avoid blocking on downloads
+        if self._load_model():
+            try:
+                import torch
+                inputs = self._tokenizer(premise, hypothesis, return_tensors="pt", truncation=True, max_length=512).to(self._device)
+                with torch.no_grad():
+                    logits = self._model(**inputs).logits
+                    probs = torch.softmax(logits, dim=-1)[0].cpu().tolist()
+
+                # Model label mapping: {0: 'entailment', 1: 'neutral', 2: 'contradiction'}
+                id2label = getattr(self._model.config, "id2label", {0: "entailment", 1: "neutral", 2: "contradiction"})
+                prob_map = {id2label.get(idx, str(idx)).lower(): p for idx, p in enumerate(probs)}
+
+                ent_prob = round(prob_map.get("entailment", 0.0), 4)
+                neu_prob = round(prob_map.get("neutral", 0.0), 4)
+                con_prob = round(prob_map.get("contradiction", 0.0), 4)
+
+                if ent_prob >= con_prob and ent_prob >= neu_prob:
+                    label = "ENTAILMENT"
+                elif con_prob >= ent_prob and con_prob >= neu_prob:
+                    label = "CONTRADICTION"
+                else:
+                    label = "NEUTRAL"
+
+                return NLIVerdict(
+                    label=label,
+                    entailment_prob=ent_prob,
+                    contradiction_prob=con_prob,
+                    neutral_prob=neu_prob,
+                    reasoning=f"Neural DeBERTa-v3 cross-encoder inferred {label} on {self._device.upper()} (entailment: {ent_prob:.2f}, contradiction: {con_prob:.2f}).",
+                )
+            except Exception:
+                pass
+
         return self.fallback.predict(premise, hypothesis, claim_type=claim_type)
 
 

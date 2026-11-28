@@ -45,6 +45,7 @@ postgres_data/
 *.json_out
 output/
 reports/
+checkpoints/*.pt
 
 # OS
 

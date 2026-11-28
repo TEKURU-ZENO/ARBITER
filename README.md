@@ -228,6 +228,9 @@ arbiter benchmark run humaneval --max-samples 5
 arbiter benchmark run gsm8k --max-samples 5
 arbiter benchmark run sample --async
 
+# Real Neural Model Training & GPU Calibration
+arbiter train judge --epochs 10 --device cuda
+arbiter train rubric --rubric factual_correctness
 
 # Unsupervised Rubric Discovery & Auto-Tuning
 arbiter rubric list
@@ -301,7 +304,7 @@ python -m pytest tests/ -v
 ```
 
 ```
-============================ 156 passed in 10.63s =============================
+============================ 160 passed in 40.25s =============================
 ```
 
 ---

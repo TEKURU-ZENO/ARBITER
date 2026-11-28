@@ -56,6 +56,7 @@ redteam_app = typer.Typer(help="Adversarial Red Teaming and robustness stress te
 benchmark_app = typer.Typer(help="Standardized Benchmarking Suite operations.")
 tasks_app = typer.Typer(help="Distributed task worker and job operations.")
 rubric_app = typer.Typer(help="Rubric management, unsupervised discovery, and weight auto-tuning.")
+train_app = typer.Typer(help="Train real neural judge models on GPU and calibrate rubrics.")
 app.add_typer(graph_app, name="graph")
 app.add_typer(memory_app, name="memory")
 app.add_typer(drift_app, name="drift")
@@ -63,6 +64,7 @@ app.add_typer(redteam_app, name="redteam")
 app.add_typer(benchmark_app, name="benchmark")
 app.add_typer(tasks_app, name="tasks")
 app.add_typer(rubric_app, name="rubric")
+app.add_typer(train_app, name="train")
 
 _CLI_DRIFT_OBSERVATORY = DriftObservatory()
 
@@ -1371,6 +1373,116 @@ def tasks_worker_cmd(
     """Run the distributed background task worker process."""
     console.print(f"[bold green]Starting ARBITER task worker (concurrency={concurrency})...[/bold green]")
     start_worker(concurrency=concurrency)
+
+
+@train_app.command("judge")
+def train_neural_judge_cmd(
+    dataset_path: Optional[str] = typer.Option(None, "--dataset", "-d", help="Path to JSONL dataset."),
+    epochs: int = typer.Option(10, "--epochs", "-e", help="Number of training epochs."),
+    batch_size: int = typer.Option(4, "--batch-size", "-b", help="Mini-batch size."),
+    lr: float = typer.Option(0.005, "--lr", help="Learning rate."),
+    device: str = typer.Option("auto", "--device", help="Device target ('auto', 'cuda', 'cpu')."),
+    output_path: str = typer.Option("checkpoints/neural_judge.pt", "--output", "-o", help="Checkpoint output path."),
+):
+    """Train a calibrated PyTorch Neural Judge on real GPU / CPU."""
+    from arbiter.training.dataset import EvaluationDataset
+    from arbiter.training.trainer import NeuralJudgeTrainer, TrainingConfig
+
+    if dataset_path:
+        console.print(f"[bold cyan]Loading dataset from {dataset_path}...[/bold cyan]")
+        dataset = EvaluationDataset.from_jsonl(dataset_path)
+    else:
+        console.print("[bold yellow]No dataset provided. Using curated multi-domain benchmark dataset (12 samples)...[/bold yellow]")
+        dataset = EvaluationDataset.generate_curated_benchmark_samples()
+
+    config = TrainingConfig(
+        epochs=epochs,
+        batch_size=batch_size,
+        learning_rate=lr,
+        device=device,
+        checkpoint_path=output_path,
+    )
+
+    trainer = NeuralJudgeTrainer(config=config)
+    console.print(f"[bold green]Starting neural judge training on {trainer.device.upper()} ({epochs} epochs)...[/bold green]")
+    model, result = trainer.train(dataset)
+
+    table = Table(title="Neural Judge Training Results")
+    table.add_column("Epoch", style="cyan")
+    table.add_column("Loss", style="yellow")
+    table.add_column("MSE", style="magenta")
+    table.add_column("MAE", style="blue")
+    table.add_column("Cohen's Kappa", style="green")
+
+    for h in result.epoch_history:
+        table.add_row(
+            str(h["epoch"]),
+            f"{h['loss']:.4f}",
+            f"{h['mse']:.2f}",
+            f"{h['mae']:.2f}",
+            f"{h['kappa']:.3f}",
+        )
+
+    console.print(table)
+    console.print(
+        Panel(
+            f"[bold green]Training Completed Successfully![/bold green]\n"
+            f"Device Used: [bold cyan]{result.device_used.upper()}[/bold cyan]\n"
+            f"Elapsed Time: [bold]{result.training_time_seconds:.2f}s[/bold]\n"
+            f"Final MSE: [bold]{result.final_mse:.2f}[/bold] | Final MAE: [bold]{result.final_mae:.2f}[/bold]\n"
+            f"Final Agreement (Cohen's Kappa): [bold]{result.final_cohen_kappa:.3f}[/bold]\n"
+            f"Model Checkpoint: [bold underline]{result.checkpoint_saved_to}[/bold underline]",
+            title="ARBITER Neural Training Summary",
+            border_style="green",
+        )
+    )
+
+
+@train_app.command("rubric")
+def train_rubric_cmd(
+    rubric_name: str = typer.Option("factual_correctness", "--rubric", "-r", help="Rubric to calibrate."),
+    observations_count: int = typer.Option(10, "--count", "-c", help="Number of simulated/empirical observations."),
+):
+    """Calibrate rubric criteria weights against empirical observations."""
+    from arbiter.discovery.tuner import RubricAutoTuner, TuningObservation
+    from arbiter.evaluation.rubric import RubricLoader
+
+    rubric = RubricLoader.get_rubric(rubric_name)
+    tuner = RubricAutoTuner()
+
+    # Generate observations based on criteria
+    obs = []
+    import random
+    random.seed(42)
+    for i in range(observations_count):
+        scores = {}
+        for c in rubric.criteria:
+            scores[c.name] = round(random.uniform(40.0, 95.0), 1)
+        gt = round(sum(scores[c.name] * c.weight for c in rubric.criteria) + random.uniform(-5.0, 5.0), 1)
+        obs.append(TuningObservation(criteria_scores=scores, ground_truth_score=gt))
+
+    res = tuner.tune_weights(rubric, obs)
+
+    table = Table(title=f"Rubric Weight Calibration: {rubric.name}")
+    table.add_column("Criterion", style="cyan")
+    table.add_column("Original Weight", style="dim")
+    table.add_column("Calibrated Weight", style="bold green")
+
+    for c in rubric.criteria:
+        orig = f"{res.original_weights.get(c.name, 0.0):.2f}"
+        opt = f"{res.optimized_weights.get(c.name, 0.0):.2f}"
+        table.add_row(c.name, orig, opt)
+
+    console.print(table)
+    console.print(
+        Panel(
+            f"MSE Before: [yellow]{res.mse_before:.2f}[/yellow] -> MSE After: [green]{res.mse_after:.2f}[/green]\n"
+            f"Correlation Before: [yellow]{res.correlation_before:.3f}[/yellow] -> Correlation After: [green]{res.correlation_after:.3f}[/green]\n"
+            f"Tuned Rubric: [bold cyan]{res.tuned_rubric.id}[/bold cyan]",
+            title="Rubric Optimization Report",
+            border_style="blue",
+        )
+    )
 
 
 def serve_cmd(

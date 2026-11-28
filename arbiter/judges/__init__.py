@@ -9,6 +9,7 @@ from arbiter.judges.hallucination import HallucinationJudge
 from arbiter.judges.safety import SafetyJudge
 from arbiter.judges.style import StyleJudge
 from arbiter.judges.efficiency import EfficiencyJudge
+from arbiter.judges.neural import NeuralJudge
 from arbiter.judges.critic import CriticAgent, CriticReview
 
 __all__ = [
@@ -22,6 +23,7 @@ __all__ = [
     "SafetyJudge",
     "StyleJudge",
     "EfficiencyJudge",
+    "NeuralJudge",
     "CriticAgent",
     "CriticReview",
 ]

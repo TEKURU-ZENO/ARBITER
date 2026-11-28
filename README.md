@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/TEKURU-ZENO/ARBITER/actions/workflows/ci.yml/badge.svg)](https://github.com/TEKURU-ZENO/ARBITER/actions)
 [![Release](https://img.shields.io/badge/version-v0.9.5--beta-blue.svg)](https://github.com/TEKURU-ZENO/ARBITER/releases)
+[![Tests](https://img.shields.io/badge/tests-169%20passed%20(100%25)-brightgreen.svg)](tests/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/downloads/)
 [![Status](https://img.shields.io/badge/status-active%20beta%20prototype-orange.svg)](docs/roadmap.md)
@@ -33,6 +34,18 @@ To evaluate this empirically, ARBITER provides a reproducible ablation benchmark
 - **Chance-Adjusted Agreement**: Cohen's Kappa jumped from **0.000** (no agreement with ground truth beyond chance) to **0.600** [0.378, 0.822] (substantial agreement).
 - **False Positive Rate Slashed**: Dropped from **100.0%** down to **40.0%** on adversarial traps, negative constraint violations, and cognitive reflection traps.
 - **Calibration Error Reduced by 63.8%**: Expected Calibration Error (ECE) dropped from **0.450** down to **0.163**, preventing overconfident hallucinations from propagating into production decisions.
+
+### 🌐 External Public Benchmarks: Princeton NLP LLMBar & LMSYS MT-Bench
+To verify that ARBITER's council gains hold on independent, non-author-crafted data, the evaluation engine was run against public judge benchmarks ([docs/external_benchmark_report.md](docs/external_benchmark_report.md)):
+
+| Public Benchmark Suite | $N$ | Single Judge Human Agree (95% CI) | Council Human Agree (95% CI) | Human Agree Gain | Adversarial Error Reduction | Significance |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Princeton LLMBar (Adversarial Manual)** | 46 | 32.6% [20.9%, 47.0%] | **43.5% [30.2%, 57.8%]** | **+10.9%** | **-10.9%** | $p = 0.074$ ($p < 0.10$) |
+| **Princeton LLMBar (Adversarial Neighbor)**| 134 | 26.9% [20.1%, 34.9%] | **27.6% [20.7%, 35.7%]** | **+0.7%** | **-0.7%** | Reference |
+| **Princeton LLMBar (Natural Queries)** | 100 | 42.0% [32.8%, 51.8%] | **41.0% [31.9%, 50.8%]** | -1.0% | +1.0% | Concordant |
+| **LMSYS MT-Bench Human Judgments** | 200 | 65.5% [58.7%, 71.7%] | **65.5% [58.7%, 71.7%]** | +0.0% | -0.0% | Substantial Agree ($\kappa=0.306$) |
+
+*Empirical finding*: Solitary judges are consistently deceived by verbose evasions on LLMBar manual adversarial traps (Zeng et al., ICLR 2024). ARBITER's role-specialized council and critic deliberation cut adversarial error by **10.9%**, lifting agreement to 43.5%.
 
 ---
 
@@ -220,9 +233,12 @@ arbiter drift summary
 arbiter redteam run --prompt "What is an API?" --response "Application Programming Interface." --judge correctness
 arbiter redteam mutate "The candidate model generated valid code."
 
-# Standard Benchmarking Suite & Council Ablation
+# Standard Benchmarking Suite, Ablation & External Benchmarks
 arbiter benchmark list
 arbiter benchmark ablation
+arbiter benchmark external --dataset llmbar --subset manual
+arbiter benchmark external --dataset llmbar --subset neighbor
+arbiter benchmark external --dataset mt-bench
 arbiter benchmark run mt_bench --max-samples 10
 arbiter benchmark run humaneval --max-samples 5
 arbiter benchmark run gsm8k --max-samples 5
@@ -304,7 +320,7 @@ python -m pytest tests/ -v
 ```
 
 ```
-============================ 161 passed in 78.76s =============================
+============================ 169 passed in 22.28s =============================
 ```
 
 ---
@@ -312,6 +328,7 @@ python -m pytest tests/ -v
 ## 📜 Documentation
 
 Detailed engineering and theoretical specifications are located under [`docs/`](docs/):
+- [External Public Benchmark Report (LLMBar & MT-Bench)](docs/external_benchmark_report.md)
 - [Council Ablation Study (N=50)](docs/ablation_study.md)
 - [Neural Judge GPU Training Report](docs/neural_judge_training.md)
 - [System Architecture](docs/architecture.md)

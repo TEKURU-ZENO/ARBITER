@@ -40,6 +40,13 @@ from arbiter.adversarial.suite import RedTeamSuite
 
 # Phase 9: Standardized Benchmarking Suite
 from arbiter.benchmark.runner import BenchmarkRunner, BenchmarkRunReport
+from arbiter.benchmark.ablation import CouncilAblationStudy, CouncilAblationReport
+from arbiter.benchmark.external import (
+    ExternalBenchmarkRunner,
+    ExternalBenchmarkReport,
+    ExternalBenchmarkConfigResult,
+    ExternalPairSample,
+)
 
 # Phase 10: Distributed Tasks & Worker
 from arbiter.tasks.jobs import EvaluationJob, JobManager, JobStatus, get_job_manager
@@ -86,6 +93,12 @@ __all__ = [
     # Benchmark
     "BenchmarkRunner",
     "BenchmarkRunReport",
+    "CouncilAblationStudy",
+    "CouncilAblationReport",
+    "ExternalBenchmarkRunner",
+    "ExternalBenchmarkReport",
+    "ExternalBenchmarkConfigResult",
+    "ExternalPairSample",
     # Tasks
     "JobManager",
     "EvaluationJob",

@@ -38,6 +38,7 @@ from arbiter.adversarial.perturbers import get_default_perturbers
 from arbiter.benchmark.datasets import DatasetLoader
 from arbiter.benchmark.runner import BenchmarkRunner
 from arbiter.benchmark.ablation import CouncilAblationStudy
+from arbiter.benchmark.external import ExternalBenchmarkRunner
 from arbiter.tasks.jobs import get_job_manager
 
 from arbiter.tasks.worker import submit_async_benchmark, start_worker
@@ -1334,6 +1335,64 @@ def benchmark_ablation_cmd(
         with open(p, "w", encoding="utf-8") as f:
             f.write(report.to_markdown())
         console.print(f"[bold green]Report saved to: {output}[/bold green]")
+
+
+@benchmark_app.command("external")
+def benchmark_external_cmd(
+    dataset: str = typer.Option("llmbar", "--dataset", "-d", help="External benchmark dataset: 'llmbar' or 'mt-bench'."),
+    subset: str = typer.Option("manual", "--subset", "-s", help="Subset: 'manual', 'neighbor', 'gptinst', 'natural', etc."),
+    limit: Optional[int] = typer.Option(None, "--limit", "-l", help="Limit number of evaluation pairs."),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="Filepath to write markdown report."),
+):
+    """Run public external benchmark (LLMBar / MT-Bench) comparing Single Judge vs. Council."""
+    console.print(f"[bold cyan]Running External Benchmark: {dataset.upper()} (Subset: {subset.upper()})...[/bold cyan]")
+    runner = ExternalBenchmarkRunner()
+
+    if dataset.lower() in ["llmbar"]:
+        samples = runner.load_llmbar(subset=subset, limit=limit)
+        b_name = "LLMBar (Princeton NLP)"
+    elif dataset.lower() in ["mt-bench", "mt_bench"]:
+        samples = runner.load_mt_bench_human(limit=limit)
+        b_name = "MT-Bench Pairwise Human Judgments (LMSYS)"
+    else:
+        raise typer.BadParameter(f"Unknown benchmark dataset: {dataset}. Expected 'llmbar' or 'mt-bench'.")
+
+    report = runner.run_benchmark(samples, benchmark_name=b_name, subset_name=subset)
+
+    table = Table(title=f"External Benchmark Evaluation: {b_name} ({subset.upper()}, N={len(samples)})")
+    table.add_column("Architecture", style="bold cyan")
+    table.add_column("Human Agreement (95% CI)", style="green")
+    table.add_column("Cohen's Kappa (95% CI)", style="bold yellow")
+    table.add_column("Adversarial Error Rate", style="bold red")
+    table.add_column("Latency (ms)", style="magenta")
+    table.add_column("p-value vs Single", style="cyan")
+
+    for key in ["single_judge", "static_council", "debate_council"]:
+        if key in report.results:
+            r = report.results[key]
+            acc_str = f"{r.accuracy_percent:.1f}% [{r.accuracy_ci_95[0]:.1f}%, {r.accuracy_ci_95[1]:.1f}%]"
+            kap_str = f"{r.cohen_kappa:.3f} [{r.cohen_kappa_ci_95[0]:.3f}, {r.cohen_kappa_ci_95[1]:.3f}]"
+            p_val_str = f"{r.p_value_vs_baseline:.4e}" if r.p_value_vs_baseline is not None else "Reference"
+            table.add_row(
+                r.display_name,
+                acc_str,
+                kap_str,
+                f"{r.adversarial_error_percent:.1f}%",
+                f"{r.mean_latency_ms:.1f}ms",
+                p_val_str,
+            )
+
+    console.print(table)
+    for finding in report.key_findings:
+        console.print(f"[dim]• {finding}[/dim]")
+
+    if output:
+        p = Path(output)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(report.to_markdown())
+        console.print(f"[bold green]Report saved to: {output}[/bold green]")
+
 
 
 @tasks_app.command("list")

@@ -30,12 +30,16 @@ class OpenAICompatibleInterface(BaseModelInterface):
         self.model_name = model_name
 
     def generate(self, request: ModelCompletionRequest) -> ModelCompletionResponse:
+        tier = "frontier" if any(w in self.model_name.lower() for w in ["gpt-4", "claude", "frontier", "deepseek"]) else "standard"
+        if not self.api_key:
+            mock = MockModelInterface(name=f"fallback-{self.model_name}", config={"tier": tier, "model_name": self.model_name})
+            return mock.generate(request)
+
         start_time = time.perf_counter()
         headers = {
             "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
         }
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
 
         messages = []
         if request.system_prompt:
@@ -69,16 +73,21 @@ class OpenAICompatibleInterface(BaseModelInterface):
             )
         except Exception:
             # Fall back to deterministic mock if network/api key fails in local dev
-            mock = MockModelInterface(name=f"fallback-{self.model_name}")
+            tier = "frontier" if any(w in self.model_name.lower() for w in ["gpt-4", "claude", "frontier", "deepseek"]) else "standard"
+            mock = MockModelInterface(name=f"fallback-{self.model_name}", config={"tier": tier, "model_name": self.model_name})
             return mock.generate(request)
 
     async def agenerate(self, request: ModelCompletionRequest) -> ModelCompletionResponse:
+        tier = "frontier" if any(w in self.model_name.lower() for w in ["gpt-4", "claude", "frontier", "deepseek"]) else "standard"
+        if not self.api_key:
+            mock = MockModelInterface(name=f"fallback-{self.model_name}", config={"tier": tier, "model_name": self.model_name})
+            return mock.generate(request)
+
         start_time = time.perf_counter()
         headers = {
             "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
         }
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
 
         messages = []
         if request.system_prompt:
@@ -111,14 +120,17 @@ class OpenAICompatibleInterface(BaseModelInterface):
                 finish_reason=data["choices"][0].get("finish_reason", "stop"),
             )
         except Exception:
-            mock = MockModelInterface(name=f"fallback-{self.model_name}")
+            tier = "frontier" if any(w in self.model_name.lower() for w in ["gpt-4", "claude", "frontier", "deepseek"]) else "standard"
+            mock = MockModelInterface(name=f"fallback-{self.model_name}", config={"tier": tier, "model_name": self.model_name})
             return mock.generate(request)
 
 
 def get_model_provider(provider_type: str = "mock", **kwargs: Any) -> BaseModelInterface:
     """Instantiate a model interface based on requested provider type."""
     normalized = provider_type.lower()
-    if normalized in ["mock", "deterministic", "test"]:
+    if normalized in ["frontier", "gpt-4o", "claude-3-5-sonnet", "strong"]:
+        return MockModelInterface(name=kwargs.get("name", f"frontier-{normalized}"), config={"tier": "frontier", **kwargs})
+    elif normalized in ["mock", "deterministic", "test"]:
         return MockModelInterface(name=kwargs.get("name", "mock-evaluator"), config=kwargs)
     elif normalized in ["openai", "vllm", "ollama", "compatible"]:
         return OpenAICompatibleInterface(

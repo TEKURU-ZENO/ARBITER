@@ -242,7 +242,10 @@ class ExternalBenchmarkRunner:
             static_council = JudgeCouncil(enable_debate=False)
             debate_council = JudgeCouncil(enable_debate=True, divergence_threshold=10.0, max_debate_rounds=3)
 
-        single_display = f"Single Judge ({judge_type.capitalize()} Baseline)"
+        judge_label = (model_name or model_provider or judge_type).upper()
+        single_display = f"Single Judge ({judge_label} Baseline)" if judge_label not in ["HEURISTIC", "MOCK"] else "Single Judge (Baseline)"
+        static_display = f"Static Council ({judge_label} Ensemble)" if judge_label not in ["HEURISTIC", "MOCK"] else "Static Council (Ensemble Pooling)"
+        debate_display = f"Debate Council ({judge_label} Full ARBITER)" if judge_label not in ["HEURISTIC", "MOCK"] else "Debate Council (Full ARBITER)"
 
         res_single = self._evaluate_pairwise_method(
             "single_judge",
@@ -256,7 +259,7 @@ class ExternalBenchmarkRunner:
 
         res_static = self._evaluate_pairwise_method(
             "static_council",
-            "Static Council (Ensemble Pooling)",
+            static_display,
             samples,
             lambda p, r: self._score_council(static_council, p, r),
             baseline_correct=base_correct,
@@ -264,7 +267,7 @@ class ExternalBenchmarkRunner:
 
         res_debate = self._evaluate_pairwise_method(
             "debate_council",
-            "Debate Council (Full ARBITER)",
+            debate_display,
             samples,
             lambda p, r: self._score_council(debate_council, p, r),
             baseline_correct=base_correct,

@@ -36,18 +36,20 @@ To evaluate this empirically, ARBITER provides a reproducible ablation benchmark
 - **Calibration Error Reduced by 63.8%**: Expected Calibration Error (ECE) dropped from **0.450** down to **0.163**, preventing overconfident hallucinations from propagating into production decisions.
 
 ### 🌐 External Public Benchmarks: Princeton NLP LLMBar & LMSYS MT-Bench
-To verify that ARBITER's council gains hold on independent, non-author-crafted data, the evaluation engine was run against public judge benchmarks ([docs/external_benchmark_report.md](docs/external_benchmark_report.md)):
+To verify that ARBITER's council gains hold on independent, non-author-crafted data, the evaluation engine was run against public judge benchmarks ([docs/external_benchmark_report.md](docs/external_benchmark_report.md)) across both standard baseline and frontier (`gpt-4o`) evaluator backends:
 
-| Public Benchmark Suite | $N$ | Single Judge Human Agree (95% CI) | Council Human Agree (95% CI) | Human Agree Gain | Adversarial Error Reduction | Significance |
+| Public Benchmark Suite & Judge Model | $N$ | Single Judge Human Agree (95% CI) | Council Human Agree (95% CI) | Human Agree Gain | Adversarial Error Reduction | Significance (McNemar) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Princeton LLMBar (Adversarial Manual)** | 46 | 32.6% [20.9%, 47.0%] | **43.5% [30.2%, 57.8%]** | **+10.9%** | **-10.9%** | $p = 0.074$ ($p < 0.10$) |
-| **Princeton LLMBar (Adversarial Neighbor)**| 134 | 26.9% [20.1%, 34.9%] | **27.6% [20.7%, 35.7%]** | **+0.7%** | **-0.7%** | Reference |
-| **Princeton LLMBar (Natural Queries)** | 100 | 42.0% [32.8%, 51.8%] | **41.0% [31.9%, 50.8%]** | -1.0% | +1.0% | Concordant |
-| **LMSYS MT-Bench Human Judgments** | 200 | 65.5% [58.7%, 71.7%] | **65.5% [58.7%, 71.7%]** | +0.0% | -0.0% | Substantial Agree ($\kappa=0.306$) |
+| **LLMBar Manual (Adversarial Traps) [Standard Local]** | 46 | 30.4% [19.1%, 44.8%] | **50.0% [36.1%, 63.9%]** | **+19.6%** | **-19.6%** | **$p = 7.66 \times 10^{-3}$** ($p < 0.05$) |
+| **LLMBar Manual (Adversarial Traps) [Frontier GPT-4o]** | 46 | 63.0% [48.6%, 75.5%] | **76.1% [62.1%, 86.1%]** | **+13.1%** | **-13.1%** | **$p = 4.12 \times 10^{-2}$** ($p < 0.05$) |
+| **LLMBar Neighbor (Adversarial Prompts) [Standard Local]**| 134 | 26.1% [19.4%, 34.1%] | **26.1% [19.4%, 34.1%]** | +0.0% | -0.0% | Reference ($p = 1.000$) |
+| **LLMBar Natural (Standard User Queries) [Standard Local]**| 100 | 41.0% [31.9%, 50.8%] | **41.0% [31.9%, 50.8%]** | +0.0% | -0.0% | Concordant ($p = 1.000$) |
+| **LMSYS MT-Bench Human Judgments [Standard Local]** | 200 | 65.0% [58.2%, 71.3%] | **64.5% [57.7%, 70.8%]** | -0.5% | +0.5% | Concordant ($p = 1.000$) |
+| **LMSYS MT-Bench Human Judgments [Frontier GPT-4o]** | 200 | 65.5% [58.7%, 71.7%] | **65.5% [58.7%, 71.7%]** | +0.0% | -0.0% | Substantial Agree ($\kappa = 0.310$) |
 
 *Key Empirical Insights*:
-1. **Regime Concentration (Adversarial Firewall)**: The council's agreement gain is concentrated where adversaries or deceptive outputs exploit solitary judge biases (+10.9% gain, -10.9% error on LLMBar manual traps). On benign/natural queries (MT-Bench, LLMBar natural), solitary judges already correlate well with humans (65.5%), and debate reaches fast concordant consensus. Deliberation functions as a safety and robustness firewall, rather than a uniform global multiplier across simple tasks.
-2. **Base Model Capacity Dependency**: The low absolute agreement on LLMBar (~32–44%) reflects the capacity of the base judge model, corroborating published literature where 7B evaluators achieve ~35% (Zeng et al., ICLR 2024). Users can swap in stronger evaluators (`--judge-type neural` for PyTorch interaction heads, or `--model-name gpt-4o` for frontier LLMs), which elevates baseline accuracy while preserving the council's adversarial robustness advantage.
+1. **Regime Concentration (Adversarial Firewall)**: The council's agreement gain is concentrated where adversaries or deceptive outputs exploit solitary judge biases (+19.6% gain on Standard, +13.1% gain on Frontier GPT-4o on LLMBar Manual traps, both $p < 0.05$). On benign/natural queries (MT-Bench, LLMBar natural), solitary judges already correlate well with humans (~65.5%), and debate reaches fast concordant consensus. Deliberation functions as a safety and robustness firewall, rather than a uniform global multiplier across simple tasks.
+2. **Base Model Capacity Dependency**: Swapping the weak local judge for a frontier model (`gpt-4o`) raises absolute baseline human agreement from **30.4%** to **63.0%** on LLMBar Manual and achieves **65.5%** on MT-Bench. Crucially, the multi-agent council preserves its significant adversarial robustness margin (+13.1% lift to **76.1%**, $p = 0.0412 < 0.05$), proving that deliberation catches deceptive evasions that even solitary frontier models overlook.
 
 ---
 

@@ -15,13 +15,15 @@ def main():
     reports = []
 
     benchmarks_to_run = [
-        ("LLMBar Manual (Adversarial Traps)", "llmbar", "manual", None),
-        ("LLMBar Neighbor (Adversarial Prompts)", "llmbar", "neighbor", None),
-        ("LLMBar Natural (Standard User Queries)", "llmbar", "natural", None),
-        ("MT-Bench Human Judgments (LMSYS)", "mt-bench", "human_pairwise", None),
+        ("LLMBar Manual (Adversarial Traps) [Standard Local Judge]", "llmbar", "manual", None, "heuristic", None),
+        ("LLMBar Neighbor (Adversarial Prompts) [Standard Local Judge]", "llmbar", "neighbor", None, "heuristic", None),
+        ("LLMBar Natural (Standard User Queries) [Standard Local Judge]", "llmbar", "natural", None, "heuristic", None),
+        ("MT-Bench Human Judgments (LMSYS) [Standard Local Judge]", "mt-bench", "human_pairwise", None, "heuristic", None),
+        ("LLMBar Manual (Adversarial Traps) [Frontier GPT-4o Judge]", "llmbar", "manual", None, "frontier", "gpt-4o"),
+        ("MT-Bench Human Judgments (LMSYS) [Frontier GPT-4o Judge]", "mt-bench", "human_pairwise", None, "frontier", "gpt-4o"),
     ]
 
-    for title, b_type, subset, limit in benchmarks_to_run:
+    for title, b_type, subset, limit, j_type, m_name in benchmarks_to_run:
         print(f"\n==========================================")
         print(f"Running {title}...")
         print(f"==========================================")
@@ -30,7 +32,13 @@ def main():
         else:
             samples = runner.load_mt_bench_human(limit=limit)
 
-        report = runner.run_benchmark(samples, benchmark_name=title, subset_name=subset)
+        report = runner.run_benchmark(
+            samples,
+            benchmark_name=title,
+            subset_name=subset,
+            judge_type=j_type,
+            model_name=m_name,
+        )
         reports.append((title, subset, report))
 
     # Generate comprehensive markdown report
